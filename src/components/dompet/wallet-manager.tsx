@@ -107,7 +107,10 @@ export function WalletManager() {
   }, []);
 
   useEffect(() => {
-    loadWallets();
+    async function run() {
+      await loadWallets();
+    }
+    void run();
   }, [loadWallets]);
 
   function openCreateDialog() {

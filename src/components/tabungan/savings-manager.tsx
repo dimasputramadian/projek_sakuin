@@ -123,7 +123,10 @@ export function SavingsManager() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    async function run() {
+      await loadData();
+    }
+    void run();
   }, [loadData]);
 
   function openCreateGoal() {
@@ -751,8 +754,8 @@ export function SavingsManager() {
           <DialogHeader>
             <DialogTitle>Hapus Target Tabungan?</DialogTitle>
             <DialogDescription>
-              Target "{deleteGoalTarget?.name}" dan seluruh riwayat menabungnya
-              akan dihapus. Saldo dompetmu tidak akan berkurang.
+              Target &quot;{deleteGoalTarget?.name}&quot; dan seluruh riwayat
+              menabungnya akan dihapus. Saldo dompetmu tidak akan berkurang.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

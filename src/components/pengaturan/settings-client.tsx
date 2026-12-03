@@ -81,7 +81,10 @@ export function SettingsClient() {
   }, []);
 
   useEffect(() => {
-    loadSettings();
+    async function run() {
+      await loadSettings();
+    }
+    void run();
   }, [loadSettings]);
 
   async function handleSaveProfile(e: React.FormEvent) {

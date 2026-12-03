@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { usePwa } from "@/components/pwa/pwa-provider";
 import { getTodayJakarta } from "@/lib/format";
@@ -48,7 +48,10 @@ export function TransactionModal({
   editingTransaction,
   onSuccess,
 }: TransactionModalProps) {
-  const activeWallets = wallets.filter((w) => !w.is_archived);
+  const activeWallets = useMemo(
+    () => wallets.filter((w) => !w.is_archived),
+    [wallets]
+  );
 
   const { isOnline } = usePwa();
   const [type, setType] = useState<TransactionType>("expense");
@@ -64,28 +67,31 @@ export function TransactionModal({
   const filteredCategories = categories.filter((c) => c.type === type);
 
   useEffect(() => {
-    if (!open) return;
-    setFormError(null);
+    async function run() {
+      if (!open) return;
+      setFormError(null);
 
-    if (editingTransaction) {
-      setType(editingTransaction.type);
-      setAmount(String(editingTransaction.amount));
-      setCategoryId(editingTransaction.category_id ?? "");
-      setWalletId(editingTransaction.wallet_id);
-      setDestinationWalletId(editingTransaction.destination_wallet_id ?? "");
-      setTransactionDate(editingTransaction.transaction_date);
-      setNote(editingTransaction.note ?? "");
-    } else {
-      setType("expense");
-      setAmount("");
-      const defaultExpCat = categories.find((c) => c.type === "expense");
-      setCategoryId(defaultExpCat?.id ?? "");
-      setWalletId(activeWallets[0]?.id ?? "");
-      setDestinationWalletId(activeWallets[1]?.id ?? "");
-      setTransactionDate(getTodayJakarta());
-      setNote("");
+      if (editingTransaction) {
+        setType(editingTransaction.type);
+        setAmount(String(editingTransaction.amount));
+        setCategoryId(editingTransaction.category_id ?? "");
+        setWalletId(editingTransaction.wallet_id);
+        setDestinationWalletId(editingTransaction.destination_wallet_id ?? "");
+        setTransactionDate(editingTransaction.transaction_date);
+        setNote(editingTransaction.note ?? "");
+      } else {
+        setType("expense");
+        setAmount("");
+        const defaultExpCat = categories.find((c) => c.type === "expense");
+        setCategoryId(defaultExpCat?.id ?? "");
+        setWalletId(activeWallets[0]?.id ?? "");
+        setDestinationWalletId(activeWallets[1]?.id ?? "");
+        setTransactionDate(getTodayJakarta());
+        setNote("");
+      }
     }
-  }, [open, editingTransaction, categories, wallets]);
+    void run();
+  }, [open, editingTransaction, categories, activeWallets]);
 
   function handleTypeChange(nextType: TransactionType) {
     setType(nextType);

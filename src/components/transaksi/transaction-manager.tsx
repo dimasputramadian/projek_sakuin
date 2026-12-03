@@ -81,11 +81,14 @@ export function TransactionManager() {
 
   // Open modal automatically if ?tambah=1
   useEffect(() => {
-    if (searchParams.get("tambah") === "1") {
-      setEditingTx(null);
-      setModalOpen(true);
-      router.replace("/transaksi", { scroll: false });
+    async function run() {
+      if (searchParams.get("tambah") === "1") {
+        setEditingTx(null);
+        setModalOpen(true);
+        router.replace("/transaksi", { scroll: false });
+      }
     }
+    void run();
   }, [searchParams, router]);
 
   const loadData = useCallback(async () => {
@@ -141,7 +144,10 @@ export function TransactionManager() {
   }, [filterMonth, filterYear]);
 
   useEffect(() => {
-    loadData();
+    async function run() {
+      await loadData();
+    }
+    void run();
   }, [loadData]);
 
   async function handleDelete() {

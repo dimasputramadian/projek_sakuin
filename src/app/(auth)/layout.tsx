@@ -23,7 +23,7 @@ export default function AuthLayout({
       <main className="max-w-md w-full mx-auto my-8">{children}</main>
 
       <footer className="max-w-md w-full mx-auto text-center text-xs text-[#6E5E56] py-2">
-        © {new Date().getFullYear()} sakuin. — Catat uangmu tanpa ribet.
+        © <span suppressHydrationWarning>{new Date().getFullYear()}</span> sakuin. — Catat uangmu tanpa ribet.
       </footer>
     </div>
   );

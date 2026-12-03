@@ -118,7 +118,10 @@ export function DashboardClient() {
   }, [month, year]);
 
   useEffect(() => {
-    loadDashboard();
+    async function run() {
+      await loadDashboard();
+    }
+    void run();
   }, [loadDashboard]);
 
   // Metrics

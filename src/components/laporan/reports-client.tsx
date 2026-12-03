@@ -116,7 +116,10 @@ export function ReportsClient() {
   }, [periodMode, month, year]);
 
   useEffect(() => {
-    loadReports();
+    async function run() {
+      await loadReports();
+    }
+    void run();
   }, [loadReports]);
 
   const totalIncome = useMemo(
