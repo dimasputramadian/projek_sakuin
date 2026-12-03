@@ -1,4 +1,4 @@
-import { createServerClient } from "@supabase/ssr";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 const PROTECTED_PREFIXES = [
@@ -67,9 +67,15 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
-  let supabaseResponse = NextResponse.next({
-    request,
-  });
+  // Kumpulkan SEMUA cookie yang ditulis Supabase (set/refresh maupun hapus,
+  // termasuk chunk `.0`/`.1` dan cookie PKCE), lalu terapkan pada response
+  // apa pun yang dikembalikan — `NextResponse.next` MAUPUN redirect — agar
+  // session Supabase tidak hilang ketika proxy melakukan redirect.
+  const pendingCookies: {
+    name: string;
+    value: string;
+    options?: CookieOptions;
+  }[] = [];
 
   const supabase = createServerClient(url, anonKey, {
     cookies: {
@@ -77,15 +83,11 @@ export async function updateSession(request: NextRequest) {
         return request.cookies.getAll();
       },
       setAll(cookiesToSet) {
+        // Perbarui juga request agar pembacaan berikutnya memakai nilai baru.
         cookiesToSet.forEach(({ name, value }) =>
           request.cookies.set(name, value)
         );
-        supabaseResponse = NextResponse.next({
-          request,
-        });
-        cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options)
-        );
+        pendingCookies.push(...cookiesToSet);
       },
     },
   });
@@ -97,18 +99,28 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  // Terapkan seluruh cookie sesi Supabase (bila ada) ke response akhir.
+  // Urutan penerapan dipertahankan; entri terakhir menang. Hapus-cookie
+  // (value "" + expiry) juga diteruskan apa adanya.
+  const applySessionCookies = (response: NextResponse): NextResponse => {
+    for (const { name, value, options } of pendingCookies) {
+      response.cookies.set(name, value, options);
+    }
+    return response;
+  };
+
   if (isProtected && !user) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/login";
     redirectUrl.searchParams.set("redirect", pathname);
-    return NextResponse.redirect(redirectUrl);
+    return applySessionCookies(NextResponse.redirect(redirectUrl));
   }
 
   if (isAuthRoute && user) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/dashboard";
-    return NextResponse.redirect(redirectUrl);
+    return applySessionCookies(NextResponse.redirect(redirectUrl));
   }
 
-  return supabaseResponse;
+  return applySessionCookies(NextResponse.next({ request }));
 }
