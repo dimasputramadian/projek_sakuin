@@ -24,6 +24,8 @@ interface PwaContextValue {
   isIOS: boolean;
   canInstall: boolean;
   promptInstall: () => Promise<"accepted" | "dismissed" | "unavailable">;
+  swRegistered: boolean;
+  swError: string | null;
 }
 
 const PwaContext = createContext<PwaContextValue>({
@@ -32,6 +34,8 @@ const PwaContext = createContext<PwaContextValue>({
   isIOS: false,
   canInstall: false,
   promptInstall: async () => "unavailable",
+  swRegistered: false,
+  swError: null,
 });
 
 function subscribeOnline(callback: () => void) {
@@ -95,6 +99,8 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   const [installedNow, setInstalledNow] = useState(false);
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
+  const [swRegistered, setSwRegistered] = useState(false);
+  const [swError, setSwError] = useState<string | null>(null);
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (e: Event) => {
@@ -116,8 +122,25 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
           scope: "/",
           updateViaCache: "none",
         })
-        .catch(() => {
-          // Silently ignore registration errors in unsupported contexts
+        .then((registration) => {
+          setSwRegistered(true);
+          setSwError(null);
+          // Listen for controller change
+          registration.onupdatefound = () => {
+            const newWorker = registration.installing;
+            if (newWorker) {
+              newWorker.onstatechange = () => {
+                if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+                  // New content is available
+                  setSwRegistered(true);
+                }
+              };
+            }
+          };
+        })
+        .catch((err) => {
+          setSwError(err.message);
+          console.warn("Service Worker registration failed:", err);
         });
     }
 
@@ -150,6 +173,8 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
         isIOS,
         canInstall: Boolean(deferredPrompt),
         promptInstall,
+        swRegistered,
+        swError,
       }}
     >
       {children}

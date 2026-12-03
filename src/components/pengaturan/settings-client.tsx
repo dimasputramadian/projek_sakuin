@@ -42,6 +42,14 @@ export function SettingsClient() {
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const [profileErr, setProfileErr] = useState<string | null>(null);
 
+  // Feedback state
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [feedbackErr, setFeedbackErr] = useState<string | null>(null);
+  const [selectedRating, setSelectedRating] = useState<number | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string>("feature_suggestion");
+  const [feedbackMessage, setFeedbackMessage] = useState<string>("");
+
   // Add category
   const [catName, setCatName] = useState("");
   const [catType, setCatType] = useState<CategoryType>("expense");
@@ -162,6 +170,56 @@ export function SettingsClient() {
     router.refresh();
   }
 
+  async function handleSubmitFeedback(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedbackErr(null);
+
+    if (!selectedRating) {
+      setFeedbackErr("Pilih rating 1-5 bintang.");
+      return;
+    }
+
+    if (!feedbackMessage.trim()) {
+      setFeedbackErr("Masukan masukan atau saranmu.");
+      return;
+    }
+
+    setSubmittingFeedback(true);
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      const feedbackData = {
+        user_id: user?.id,
+        rating: selectedRating,
+        category: selectedCategory,
+        message: feedbackMessage.trim(),
+        status: "pending" as const,
+      };
+
+      const { error: feedbackError } = await supabase
+        .from("feedbacks")
+        .insert(feedbackData);
+
+      if (feedbackError) throw feedbackError;
+
+      setFeedbackMsg(
+        "Terima kasih! Masukanmu telah dikirim dan akan kami evaluasi."
+      );
+      setFeedbackMessage("");
+      setSelectedRating(null);
+      setSelectedCategory("feature_suggestion");
+    } catch (err) {
+      setFeedbackErr(
+        err instanceof Error ? err.message : "Gagal mengirim masukan."
+      );
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -170,6 +228,14 @@ export function SettingsClient() {
       </div>
     );
   }
+
+  // Check auth status for feedback form
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const canSubmitFeedback = !!userId;
 
   return (
     <div className="space-y-8 max-w-3xl">
@@ -202,7 +268,7 @@ export function SettingsClient() {
         )}
 
         {profileMsg && (
-          <div className="flex items-center gap-2 rounded-lg border border-[#2A7B6F]/40 bg-[#E3F3F0] px-3 py-2 text-xs text-[#2A7B6F]">
+          <div className="flex items-center gap-2 rounded-lg border border-[#2A7B6F]/40 bg-[#E3F3F0] px-3 py-2 text-xs sm:text-sm text-[#2A7B6F]">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{profileMsg}</span>
           </div>
@@ -251,10 +317,8 @@ export function SettingsClient() {
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Menyimpan...
                 </>
-              ) : (
-                "Simpan Profil"
-              )}
-            </Button>
+              ) : "Simpan Profil"}
+            </button>
           </div>
         </form>
       </section>
@@ -334,12 +398,112 @@ export function SettingsClient() {
       {/* Aplikasi & Instalasi PWA */}
       <InstallSection />
 
+      {/* Feedback Pengguna - hanya untuk pengguna terautentikasi */}
+      {canSubmitFeedback && (
+        <section className="rounded-xl border border-[#241A16]/25 bg-white p-6 space-y-5">
+          <div>
+            <h2 className="font-heading text-xl font-bold text-[#241A16]">
+              Kirim Masukan
+            </h2>
+            <p className="text-sm text-[#6E5E56]">
+              Bantami kami untuk meningkatkan Sakuin. Pilih kategori dan berikan
+              umpan balikmu.
+            </p>
+          </div>
+
+          {feedbackErr && (
+            <div className="flex items-center gap-2 rounded-lg border border-[#C94A38]/40 bg-[#FBE9E7] px-3 py-2 text-xs text-[#C94A38]">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{feedbackErr}</span>
+            </div>
+          )}
+
+          {feedbackMsg && (
+            <div className="flex items-center gap-2 rounded-lg border border-[#2A7B6F]/40 bg-[#E3F3F0] px-3 py-2 text-xs sm:text-sm text-[#2A7B6F]">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{feedbackMsg}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmitFeedback} className="mt-6 space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="feedback-rating">Rating</Label>
+                <div className="flex gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setSelectedRating(star)}
+                      className={`flex-1 rounded-md border border-[#241A16]/20 px-2 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        selectedRating === star
+                          ? "bg-[#241A16] text-[#FAF2E8]"
+                          : "text-[#6E5E56] hover:text-[#241A16]"
+                      }`}
+                    >
+                      {star}
+                    </button>
+                  ))}
+                </div>
+                <small className="text-xs text-[#6E5E56] mt-1">
+                  1 = Kurang puas, 5 = Sangat puas
+                </small>
+              </div>
+
+              <div>
+                <Label htmlFor="feedback-category">Kategori</Label>
+                <Select
+                  value={selectedCategory}
+                  onValueChange={(v) => setSelectedCategory(v as string)}
+                >
+                  <SelectTrigger className="sm:w[180px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="feature_suggestion">Saran Fitur</SelectItem>
+                    <SelectItem value="bug_report">Laporan Bug</SelectItem>
+                    <SelectItem value="ui_ux">UI/UX</SelectItem>
+                    <SelectItem value="other">Lainnya</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="feedback-message">Masukan &amp; Saran</Label>
+              <textarea
+                id="feedback-message"
+                placeholder="Tuliskan masukan, saran, atau laporan bugmu di sini..."
+                value={feedbackMessage}
+                onChange={(e) => setFeedbackMessage(e.target.value)}
+                maxLength={1000}
+                rows={4}
+              />
+            </div>
+
+            <div className="flex items-center justify-between">
+              <small className="text-xs text-[#6E5E56]">
+                Terima kasih! Masukanmu akan kami evaluasi.
+              </small>
+              <Button type="submit" disabled={submittingFeedback}>
+                {submittingFeedback ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Mengirim...
+                  </>
+                ) : "Kirim Masukan">
+              </Button>
+            </div>
+          </form>
+        </section>
+      )}
+
       {/* Keluar Akun */}
       <section className="flex items-center justify-between pt-4 border-t border-[#241A16]/15">
         <div>
           <p className="text-sm font-semibold text-[#241A16]">Keluar dari akun</p>
           <p className="text-xs text-[#6E5E56]">
-            Kamu bisa masuk kembali kapan saja dengan email dan kata sandimu.
+            Kamu bisa kembali masuk kapan saja dengan email dan kata sandimu.
           </p>
         </div>
         <Button type="button" variant="danger" onClick={handleLogout}>

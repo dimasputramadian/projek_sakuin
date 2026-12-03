@@ -14,9 +14,10 @@ import {
 } from "lucide-react";
 
 export function InstallSection() {
-  const { isStandalone, isIOS, canInstall, promptInstall } = usePwa();
+  const { isStandalone, isIOS, canInstall, promptInstall, swRegistered, swError } = usePwa();
   const [installStatus, setInstallStatus] = useState<string | null>(null);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [swErrorVisible, setSwErrorVisible] = useState(false);
 
   async function handleInstallClick() {
     setInstallStatus(null);
@@ -42,7 +43,12 @@ export function InstallSection() {
     );
   }
 
-  const iosGuideVisible = isIOS || showIOSGuide;
+  // Show SW error if registration failed
+  useEffect(() => {
+    if (swError && !swErrorVisible) {
+      setSwErrorVisible(true);
+    }
+  }, [swError, swErrorVisible]);
 
   return (
     <section className="rounded-xl border border-[#241A16]/25 bg-white p-6 space-y-5">
@@ -50,7 +56,7 @@ export function InstallSection() {
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="font-heading text-xl font-bold text-[#241A16]">
-              Aplikasi &amp; Instalasi (PWA)
+              Aplikasi & Instalasi (PWA)
             </h2>
             {isStandalone ? (
               <Badge variant="mint">Terinstal (Standalone)</Badge>
@@ -64,7 +70,7 @@ export function InstallSection() {
           </p>
         </div>
 
-        {!isStandalone && (
+ {!isStandalone && (
           <Button
             type="button"
             variant="orange"
@@ -75,27 +81,25 @@ export function InstallSection() {
             Instal Sakuin
           </Button>
         )}
+
+        {isStandalone && (
+          <div className="flex items-center gap-2.5 rounded-lg border border-[#2A7B6F]/35 bg-[#E3F3F0] px-3.5 py-2.5 text-xs sm:text-sm text-[#2A7B6F]">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>Kamu sedang menjalankan Sakuin dalam mode standalone.</span>
+          </div>
+        )}
+
+        {swError && swErrorVisible && (
+          <div className="flex items-start gap-2.5 rounded-lg border border-[#C94A38]/40 bg-[#FBE9E7] px-3.5 py-2.5 text-xs sm:text-sm text-[#C94A38]">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-[#E99B35]" />
+            <span>Gagal mendaftar Service Worker: {swError}. Coba refresh halaman.</span>
+          </div>
+        )}
       </div>
 
       {isStandalone && (
-        <div className="flex items-center gap-2.5 rounded-lg border border-[#2A7B6F]/35 bg-[#E3F3F0] px-3.5 py-2.5 text-xs sm:text-sm text-[#2A7B6F]">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>
-            Kamu sedang menjalankan Sakuin dalam mode standalone.
-          </span>
-        </div>
-      )}
-
-      {installStatus && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-[#241A16]/20 bg-[#FAF2E8] px-3.5 py-2.5 text-xs sm:text-sm text-[#241A16]">
-          <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#E99B35]" />
-          <span>{installStatus}</span>
-        </div>
-      )}
-
-      {!isStandalone && (
         <div className="pt-1 space-y-3">
-          {!isIOS && (
+ {!isIOS && (
             <button
               type="button"
               onClick={() => setShowIOSGuide((prev) => !prev)}
