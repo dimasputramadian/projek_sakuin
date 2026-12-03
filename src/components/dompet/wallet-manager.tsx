@@ -134,6 +134,13 @@ export function WalletManager() {
     e.preventDefault();
     setFormError(null);
 
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setFormError(
+        "Koneksi internet terputus. Perubahan dompet tidak diizinkan saat offline untuk menjaga konsistensi saldo."
+      );
+      return;
+    }
+
     const trimmedName = name.trim();
     if (!trimmedName) {
       setFormError("Nama dompet wajib diisi.");
@@ -197,6 +204,13 @@ export function WalletManager() {
 
   async function handleToggleArchive() {
     if (!archiveTarget) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setError(
+        "Koneksi internet terputus. Perubahan status dompet tidak diizinkan saat offline."
+      );
+      setArchiveTarget(null);
+      return;
+    }
     setArchiving(true);
     try {
       const supabase = createClient();

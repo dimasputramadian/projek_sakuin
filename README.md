@@ -20,6 +20,12 @@
 - **Manajemen Transaksi (Atomic)**: Catat pemasukan, pengeluaran, dan transfer antardompet. Transfer tidak dihitung sebagai pemasukan maupun pengeluaran. Pencarian, filter, sorting, dan konfirmasi hapus tersedia.
 - **Target Tabungan (Bebas Double Counting)**: Buat target dengan deadline opsional, tambah atau tarik dana alokasi tanpa menghitungnya ulang sebagai pengeluaran atau aset baru.
 - **Laporan Keuangan & Ekspor CSV**: Filter bulanan/tahunan, grafik perbandingan 12 bulan, rincian kategori, riwayat tabungan, serta ekspor transaksi ke file `.csv`.
+- **Dukungan Progressive Web App (PWA)**:
+  - Dapat diinstal ke layar utama Android, iOS, maupun desktop dalam mode `standalone`.
+  - Tombol **Instal Sakuin** dan panduan instalasi khusus iOS Safari tersedia di halaman **Pengaturan**.
+  - Service worker ringan (`public/sw.js`) dan halaman fallback `/offline` tanpa menyimpan cache data transaksi, saldo, autentikasi, atau API privat.
+  - Mutasi transaksi, dompet, dan tabungan dinonaktifkan otomatis saat offline demi menjaga konsistensi saldo.
+  - Navigasi mobile kompatibel dengan *safe area* (`env(safe-area-inset-*)`).
 
 ---
 

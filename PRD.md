@@ -58,7 +58,7 @@ Target waktu merupakan sasaran desain yang perlu divalidasi melalui uji pengguna
 | F08 | Kelola kategori pengguna | P0 — MVP |
 | F09 | Sembunyikan nominal uang | P0 — MVP |
 | F10 | Budget berdasarkan kategori | P1 — setelah MVP |
-| F11 | PWA installable | P1 — setelah MVP |
+| F11 | PWA installable | P1 — Diimplementasikan |
 | F12 | Catatan utang/piutang dan tagihan rutin | P2 — pengembangan berikutnya |
 
 ### Di luar scope MVP
@@ -171,6 +171,16 @@ Kategori awal pengeluaran: Makan & minum, Transportasi, Belanja, Pendidikan, Hib
 ### F09 — Privasi tampilan
 
 Tombol mata untuk menyembunyikan nominal pada dashboard dan ringkasan dompet; simpan preferensi pengguna. Ini pengaturan tampilan, bukan pengganti keamanan akun. Form input tetap menampilkan nominal yang dimasukkan.
+
+### F11 — Progressive Web App (PWA)
+
+- Web App Manifest (`manifest.webmanifest`) dengan `display: "standalone"`, `start_url: "/dashboard"`, serta palet Cream (`#FAF2E8`), Mint (`#9ACEC8`), Orange (`#E99B35`), dan Dark Ink (`#241A16`).
+- Ikon aplikasi original ukuran `192x192` dan `512x512` (termasuk `maskable` icon dan `apple-touch-icon` `180x180`).
+- Halaman Pengaturan menyediakan tombol **"Instal Sakuin"** (untuk browser yang mendukung `beforeinstallprompt` seperti Chrome/Edge Android & desktop) serta panduan instalasi langkah demi langkah untuk iOS Safari.
+- Service worker ringan (`sw.js`) hanya meng-cache aset statis shell (`/_next/static/`, `/icons/`, dan halaman `/offline`).
+- **Larangan cache data sensitif:** Service worker tidak boleh meng-cache data transaksi, saldo, autentikasi, atau respons API privat.
+- **Larangan transaksi offline:** Seluruh mutasi transaksi, dompet, dan alokasi tabungan dinonaktifkan saat offline untuk mencegah inkonsistensi saldo.
+- Navigasi mobile mendukung `viewport-fit=cover` dan `env(safe-area-inset-*)` agar aman di perangkat berponi maupun mode standalone.
 
 ## 8. Business rules dan kalkulasi
 

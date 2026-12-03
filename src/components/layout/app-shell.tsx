@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
 import { usePrivacy } from "@/components/providers/privacy-provider";
+import { usePwa } from "@/components/pwa/pwa-provider";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import {
@@ -17,6 +18,7 @@ import {
   Eye,
   EyeOff,
   LogOut,
+  WifiOff,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -42,6 +44,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const { hideBalances, toggleHideBalances } = usePrivacy();
+  const { isOnline } = usePwa();
 
   async function handleLogout() {
     const supabase = createClient();
@@ -127,7 +130,7 @@ export function AppShell({
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="lg:hidden sticky top-0 z-20 bg-[#FAF2E8]/95 border-b border-[#241A16]/15 px-4 h-14 flex items-center justify-between">
+      <header className="lg:hidden sticky top-0 z-20 bg-[#FAF2E8]/95 border-b border-[#241A16]/15 pt-[env(safe-area-inset-top)] px-4 min-h-14 flex items-center justify-between">
         <Logo href="/dashboard" size="sm" />
         <div className="flex items-center gap-2">
           <button
@@ -160,7 +163,19 @@ export function AppShell({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 lg:pl-64 pb-24 lg:pb-10">
+      <main className="flex-1 lg:pl-64 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-10">
+        {!isOnline && (
+          <div
+            role="status"
+            className="bg-[#FCECD4] border-b border-[#241A16]/20 px-4 py-2.5 text-xs sm:text-sm text-[#241A16] flex items-center justify-center gap-2"
+          >
+            <WifiOff className="h-4 w-4 shrink-0 text-[#C94A38]" />
+            <span>
+              <strong>Kamu sedang offline.</strong> Transaksi dan perubahan saldo
+              dinonaktifkan sementara untuk menjaga konsistensi saldo.
+            </span>
+          </div>
+        )}
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
           {children}
         </div>
@@ -170,7 +185,7 @@ export function AppShell({
       <Link
         href="/transaksi?tambah=1"
         aria-label="Tambah transaksi baru"
-        className="lg:hidden fixed right-4 bottom-20 z-30 h-12 px-4 rounded-full bg-[#E99B35] border border-[#241A16] text-[#241A16] font-semibold text-sm flex items-center gap-1.5 shadow-[2px_2px_0px_#241A16] active:translate-y-0.5"
+        className="lg:hidden fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 h-12 px-4 rounded-full bg-[#E99B35] border border-[#241A16] text-[#241A16] font-semibold text-sm flex items-center gap-1.5 shadow-[2px_2px_0px_#241A16] active:translate-y-0.5"
       >
         <Plus className="h-4 w-4" />
         <span>Catat</span>
@@ -179,7 +194,7 @@ export function AppShell({
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Navigasi utama"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-[#FAF2E8] border-t border-[#241A16]/20 h-16 px-1 grid grid-cols-5 items-center"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-[#FAF2E8] border-t border-[#241A16]/20 min-h-16 pb-[env(safe-area-inset-bottom)] px-1 grid grid-cols-5 items-center"
       >
         {MOBILE_NAV_ITEMS.map((item) => {
           const Icon = item.icon;

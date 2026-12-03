@@ -221,6 +221,13 @@ export function SavingsManager() {
     if (!contribGoal) return;
     setContribError(null);
 
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setContribError(
+        "Koneksi internet terputus. Alokasi atau penarikan tabungan tidak diizinkan saat offline untuk menjaga konsistensi saldo."
+      );
+      return;
+    }
+
     const parsedAmount = Number(contribAmount.replace(/[^\d]/g, ""));
     if (!parsedAmount || parsedAmount <= 0) {
       setContribError("Nominal harus lebih dari Rp0.");

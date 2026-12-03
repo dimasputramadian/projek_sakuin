@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { usePwa } from "@/components/pwa/pwa-provider";
 import { getTodayJakarta } from "@/lib/format";
 import {
   Category,
@@ -49,6 +50,7 @@ export function TransactionModal({
 }: TransactionModalProps) {
   const activeWallets = wallets.filter((w) => !w.is_archived);
 
+  const { isOnline } = usePwa();
   const [type, setType] = useState<TransactionType>("expense");
   const [amount, setAmount] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -102,6 +104,13 @@ export function TransactionModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
+
+    if (!isOnline || (typeof navigator !== "undefined" && !navigator.onLine)) {
+      setFormError(
+        "Koneksi internet terputus. Transaksi tidak dapat disimpan saat offline untuk menjaga konsistensi saldo."
+      );
+      return;
+    }
 
     const parsedAmount = Number(amount.replace(/[^\d]/g, ""));
     if (!parsedAmount || parsedAmount <= 0) {
@@ -340,12 +349,14 @@ export function TransactionModal({
             >
               Batal
             </Button>
-            <Button type="submit" variant="mint" disabled={submitting}>
+            <Button type="submit" variant="mint" disabled={submitting || !isOnline}>
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Menyimpan...
                 </>
+              ) : !isOnline ? (
+                "Offline — Tidak Tersedia"
               ) : editingTransaction ? (
                 "Simpan Perubahan"
               ) : (

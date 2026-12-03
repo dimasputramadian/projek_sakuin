@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { usePrivacy } from "@/components/providers/privacy-provider";
+import { InstallSection } from "@/components/pwa/install-section";
 import { Category, CategoryType } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -329,6 +330,9 @@ export function SettingsClient() {
           ))}
         </div>
       </section>
+
+      {/* Aplikasi & Instalasi PWA */}
+      <InstallSection />
 
       {/* Keluar Akun */}
       <section className="flex items-center justify-between pt-4 border-t border-[#241A16]/15">

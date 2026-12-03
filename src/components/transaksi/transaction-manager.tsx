@@ -146,6 +146,13 @@ export function TransactionManager() {
 
   async function handleDelete() {
     if (!deleteTarget) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setError(
+        "Koneksi internet terputus. Penghapusan transaksi tidak diizinkan saat offline untuk menjaga konsistensi saldo."
+      );
+      setDeleteTarget(null);
+      return;
+    }
     setDeleting(true);
     try {
       const supabase = createClient();
