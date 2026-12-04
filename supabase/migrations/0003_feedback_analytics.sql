@@ -534,10 +534,12 @@ begin
     return false;
   end if;
 
+  -- Baris baru mulai dari 0, lalu diisi tepat satu kali pada langkah di bawah.
+  -- Ini mencegah event pertama terhitung dua kali.
   insert into public.analytics_rate_limits (
     bucket_key, window_start, event_count, updated_at
   )
-  values (p_bucket_key, v_now, 1, v_now)
+  values (p_bucket_key, v_now, 0, v_now)
   on conflict (bucket_key) do nothing;
 
   select window_start, event_count into v_window_start, v_count
@@ -572,7 +574,7 @@ end;
 $$;
 
 revoke all on function public.consume_analytics_rate_limit(text, int, int)
-  from public;
+  from public, authenticated, anon;
 
 create or replace function public.track_page_view(
   p_path text,
@@ -636,20 +638,20 @@ begin
     return false;
   end if;
 
-  -- Rate limit per identitas: maksimal 120 event per jam.
-  if not public.consume_analytics_rate_limit(
-    'identity:' || md5(v_identity), 3600, 120
-  ) then
-    return false;
-  end if;
-
-  -- Pagar global: penggantian UUID tamu tetap dibatasi oleh kuota lintas
-  -- identitas, sehingga tidak bisa dipakai untuk membanjiri tabel analytics.
+  -- Pagar global diperiksa lebih dulu agar bucket identitas tidak dibuat saat
+  -- kuota lintas identitas sudah habis. Penggantian UUID tamu tetap dibatasi.
   if not public.consume_analytics_rate_limit('global:minute', 60, 300) then
     return false;
   end if;
 
   if not public.consume_analytics_rate_limit('global:hour', 3600, 3000) then
+    return false;
+  end if;
+
+  -- Rate limit per identitas: maksimal 120 event per jam.
+  if not public.consume_analytics_rate_limit(
+    'identity:' || md5(v_identity), 3600, 120
+  ) then
     return false;
   end if;
 
