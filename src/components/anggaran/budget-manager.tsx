@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAllPages } from "@/lib/supabase/fetch-all-pages";
 import { usePrivacy } from "@/components/providers/privacy-provider";
 import { usePwa } from "@/components/pwa/pwa-provider";
 import {
@@ -121,17 +122,24 @@ export function BudgetManager() {
   const [deleteTarget, setDeleteTarget] = useState<Budget | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Mencegah respons permintaan lama menimpa data bulan terbaru.
+  const requestRef = useRef(0);
+
   const monthLabel = `${BULAN_INDONESIA[month - 1]} ${year}`;
   const yearOptions = [currentMY.year - 1, currentMY.year, currentMY.year + 1];
 
   const loadData = useCallback(async (): Promise<boolean> => {
+    const requestId = ++requestRef.current;
     setLoading(true);
     setError(null);
+    // Jangan biarkan data bulan sebelumnya tampil sambil memuat / saat error.
+    setBudgets([]);
+    setExpenses([]);
     try {
       const supabase = createClient();
       const { startDate, endDate } = getMonthDateRange(month, year);
 
-      const [userRes, categoriesRes, budgetsRes, expensesRes] =
+      const [userRes, categoriesRes, budgetsData, expenses] =
         await Promise.all([
           supabase.auth.getUser(),
           supabase
@@ -139,37 +147,51 @@ export function BudgetManager() {
             .select("*")
             .eq("type", "expense")
             .order("name"),
-          supabase
-            .from("budgets")
-            .select("*, category:categories(*)")
-            .eq("month_start", startDate)
-            .order("created_at"),
-          supabase
-            .from("transactions")
-            .select("id, type, amount, category_id")
-            .eq("type", "expense")
-            .gte("transaction_date", startDate)
-            .lte("transaction_date", endDate),
+          fetchAllPages<Budget>((from, to) =>
+            supabase
+              .from("budgets")
+              .select("*, category:categories(*)")
+              .eq("month_start", startDate)
+              .order("created_at")
+              .order("id")
+              .range(from, to)
+          ),
+          fetchAllPages<ExpenseRow>((from, to) =>
+            supabase
+              .from("transactions")
+              .select("id, type, amount, category_id")
+              .eq("type", "expense")
+              .gte("transaction_date", startDate)
+              .lte("transaction_date", endDate)
+              .order("transaction_date", { ascending: false })
+              .order("created_at", { ascending: false })
+              .order("id")
+              .range(from, to)
+          ),
         ]);
+
+      // Respons lama tidak boleh menimpa permintaan bulan yang sedang aktif.
+      if (requestId !== requestRef.current) return false;
 
       if (userRes.error) throw userRes.error;
       if (!userRes.data.user) {
         throw new Error("Sesi tidak ditemukan. Silakan masuk kembali.");
       }
       if (categoriesRes.error) throw categoriesRes.error;
-      if (budgetsRes.error) throw budgetsRes.error;
-      if (expensesRes.error) throw expensesRes.error;
 
       setUserId(userRes.data.user.id);
       setCategories((categoriesRes.data ?? []) as Category[]);
-      setBudgets((budgetsRes.data ?? []) as Budget[]);
-      setExpenses((expensesRes.data ?? []) as ExpenseRow[]);
+      setBudgets(budgetsData);
+      setExpenses(expenses);
       return true;
     } catch (err) {
+      if (requestId !== requestRef.current) return false;
       setError(readErrorMessage(err, "Gagal memuat data anggaran."));
       return false;
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) {
+        setLoading(false);
+      }
     }
   }, [month, year]);
 

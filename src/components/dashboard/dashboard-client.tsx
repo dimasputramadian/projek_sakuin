@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAllPages } from "@/lib/supabase/fetch-all-pages";
 import { usePrivacy } from "@/components/providers/privacy-provider";
 import {
   BULAN_INDONESIA,
@@ -78,26 +79,38 @@ export function DashboardClient() {
   const [error, setError] = useState<string | null>(null);
   const [txModalOpen, setTxModalOpen] = useState(false);
 
+  // Mencegah respons permintaan bulan lama menimpa data bulan terbaru.
+  const requestRef = useRef(0);
+
   const loadDashboard = useCallback(async () => {
+    const requestId = ++requestRef.current;
     setLoading(true);
     setError(null);
+    // Reset data periode; jangan tampilkan bulan lama saat memuat / error.
+    setTransactions([]);
+    setContributions([]);
+    setBudgets([]);
     try {
       const supabase = createClient();
       const { startDate, endDate } = getMonthDateRange(month, year);
 
-      const [walletsRes, categoriesRes, txRes, goalsRes, contribRes, budgetsRes] =
+      const [walletsRes, categoriesRes, transactionsData, goalsRes, contribRes, budgetsRes] =
         await Promise.all([
           supabase.from("wallets").select("*").order("created_at"),
           supabase.from("categories").select("*").order("name"),
-          supabase
-            .from("transactions")
-            .select(
-              "*, category:categories(*), wallet:wallets!transactions_wallet_id_fkey(*), destination_wallet:wallets!transactions_destination_wallet_id_fkey(*)"
-            )
-            .gte("transaction_date", startDate)
-            .lte("transaction_date", endDate)
-            .order("transaction_date", { ascending: false })
-            .order("created_at", { ascending: false }),
+          fetchAllPages<Transaction>((from, to) =>
+            supabase
+              .from("transactions")
+              .select(
+                "*, category:categories(*), wallet:wallets!transactions_wallet_id_fkey(*), destination_wallet:wallets!transactions_destination_wallet_id_fkey(*)"
+              )
+              .gte("transaction_date", startDate)
+              .lte("transaction_date", endDate)
+              .order("transaction_date", { ascending: false })
+              .order("created_at", { ascending: false })
+              .order("id")
+              .range(from, to)
+          ),
           supabase
             .from("savings_goals")
             .select("*")
@@ -115,25 +128,30 @@ export function DashboardClient() {
             .order("created_at"),
         ]);
 
+      // Respons lama tidak boleh menimpa permintaan bulan yang sedang aktif.
+      if (requestId !== requestRef.current) return;
+
       if (walletsRes.error) throw walletsRes.error;
       if (categoriesRes.error) throw categoriesRes.error;
-      if (txRes.error) throw txRes.error;
       if (goalsRes.error) throw goalsRes.error;
       if (contribRes.error) throw contribRes.error;
       if (budgetsRes.error) throw budgetsRes.error;
 
       setWallets((walletsRes.data ?? []) as Wallet[]);
       setCategories((categoriesRes.data ?? []) as Category[]);
-      setTransactions((txRes.data ?? []) as Transaction[]);
+      setTransactions(transactionsData);
       setGoals((goalsRes.data ?? []) as SavingsGoal[]);
       setContributions((contribRes.data ?? []) as SavingsContribution[]);
       setBudgets((budgetsRes.data ?? []) as Budget[]);
     } catch (err) {
+      if (requestId !== requestRef.current) return;
       setError(
         err instanceof Error ? err.message : "Gagal memuat data dashboard."
       );
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) {
+        setLoading(false);
+      }
     }
   }, [month, year]);
 
