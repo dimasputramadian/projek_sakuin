@@ -53,9 +53,12 @@ export function SettingsClient() {
     setLoading(true);
     try {
       const supabase = createClient();
+      // `getSession` lokal (tanpa request jaringan); RLS tetap memverifikasi
+      // identitas di server. Keamanan tidak dikurangi.
       const {
-        data: { user },
-      } = await supabase.auth.getUser();
+        data: { session },
+      } = await supabase.auth.getSession();
+      const user = session?.user;
       if (!user) return;
 
       setUserId(user.id);

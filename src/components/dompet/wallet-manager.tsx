@@ -159,9 +159,12 @@ export function WalletManager() {
     setSubmitting(true);
     try {
       const supabase = createClient();
+      // `getSession` lokal (tanpa request jaringan); RLS tetap memverifikasi
+      // identitas di server. Keamanan tidak dikurangi.
       const {
-        data: { user },
-      } = await supabase.auth.getUser();
+        data: { session },
+      } = await supabase.auth.getSession();
+      const user = session?.user;
       if (!user) throw new Error("Sesi berakhir. Silakan masuk kembali.");
 
       if (editingWallet) {

@@ -141,7 +141,7 @@ export function BudgetManager() {
 
       const [userRes, categoriesRes, budgetsData, expenses] =
         await Promise.all([
-          supabase.auth.getUser(),
+          supabase.auth.getSession(),
           supabase
             .from("categories")
             .select("*")
@@ -174,12 +174,12 @@ export function BudgetManager() {
       if (requestId !== requestRef.current) return false;
 
       if (userRes.error) throw userRes.error;
-      if (!userRes.data.user) {
+      if (!userRes.data.session?.user) {
         throw new Error("Sesi tidak ditemukan. Silakan masuk kembali.");
       }
       if (categoriesRes.error) throw categoriesRes.error;
 
-      setUserId(userRes.data.user.id);
+      setUserId(userRes.data.session.user.id);
       setCategories((categoriesRes.data ?? []) as Category[]);
       setBudgets(budgetsData);
       setExpenses(expenses);

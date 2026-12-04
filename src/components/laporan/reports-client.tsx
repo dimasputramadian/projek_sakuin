@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { createClient } from "@/lib/supabase/client";
 import { usePrivacy } from "@/components/providers/privacy-provider";
 import {
   BULAN_INDONESIA,
   BULAN_SINGKAT,
   formatRupiah,
-  formatRupiahSingkat,
   formatTanggal,
   getCurrentMonthYearJakarta,
   getMonthDateRange,
@@ -26,20 +26,18 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
-import {
   Download,
   AlertCircle,
   ArrowDownLeft,
   ArrowUpRight,
 } from "lucide-react";
+import { ChartLoading } from "@/components/chart-loading";
+
+// Recharts di-lazy-load agar tidak memblokir render awal (CLS-safe placeholder).
+const MonthlyCashflowChart = dynamic(
+  () => import("@/components/laporan/monthly-cashflow-chart"),
+  { ssr: false, loading: () => <ChartLoading heightClass="h-72" /> }
+);
 
 type PeriodMode = "month" | "year";
 
@@ -404,55 +402,7 @@ export function ReportsClient() {
             </div>
 
             <div className="h-72 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={monthlyChartData}
-                  margin={{ top: 4, right: 8, left: -12, bottom: 0 }}
-                >
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    vertical={false}
-                    stroke="#E2D5C5"
-                  />
-                  <XAxis
-                    dataKey="name"
-                    tick={{ fill: "#6E5E56", fontSize: 12 }}
-                    axisLine={{ stroke: "#E2D5C5" }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tickFormatter={(v) =>
-                      hideBalances ? "••" : formatRupiahSingkat(Number(v))
-                    }
-                    tick={{ fill: "#6E5E56", fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    formatter={(value) =>
-                      formatRupiah(Number(value), hideBalances)
-                    }
-                    contentStyle={{
-                      backgroundColor: "#FAF2E8",
-                      borderColor: "#241A16",
-                      borderRadius: "8px",
-                      fontSize: "12px",
-                    }}
-                  />
-                  <Bar
-                    dataKey="pemasukan"
-                    name="Pemasukan"
-                    fill="#9ACEC8"
-                    radius={[4, 4, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="pengeluaran"
-                    name="Pengeluaran"
-                    fill="#E99B35"
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+              <MonthlyCashflowChart data={monthlyChartData} hideBalances={hideBalances} />
             </div>
           </section>
 

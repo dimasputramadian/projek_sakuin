@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { normalizeUserRole } from "@/lib/auth/role";
+import {
+  getCurrentProfile,
+  getCurrentUser,
+  getUserRole,
+} from "@/lib/auth/session";
 import { PrivacyProvider } from "@/components/providers/privacy-provider";
 import { AppShell } from "@/components/layout/app-shell";
 
@@ -11,43 +14,34 @@ export default async function AuthenticatedAppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Pemeriksaan autentikasi per-permintaan; hasil di-memoize per render
+  // (React cache) sehingga tidak diulang di layout/page pada satu navigasi.
+  // Middleware tetap memverifikasi sesi secara independen + RLS di database.
+  const user = await getCurrentUser();
 
   if (!user) {
     redirect("/login");
   }
 
-  const { data: roleRow } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  // Role & profil tidak saling bergantung -> jalankan paralel.
+  const [role, profile] = await Promise.all([
+    getUserRole(user.id),
+    getCurrentProfile(user.id),
+  ]);
 
   // Admin tidak boleh masuk halaman member
-  if (normalizeUserRole(roleRow?.role) === "admin") {
+  if (role === "admin") {
     redirect("/admin");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, hide_balances")
-    .eq("id", user.id)
-    .maybeSingle();
-
   const fullName =
-    profile?.full_name ||
+    profile.fullName ||
     (user.user_metadata?.full_name as string | undefined) ||
     "";
 
-  const hideBalances = profile?.hide_balances ?? false;
-
   return (
     <PrivacyProvider
-      initialHidden={hideBalances}
+      initialHidden={profile.hideBalances}
       userId={user.id}
     >
       <AppShell

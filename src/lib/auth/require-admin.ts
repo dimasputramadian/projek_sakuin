@@ -1,35 +1,26 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { normalizeUserRole } from "@/lib/auth/role";
+import { getCurrentUser, getUserRole } from "@/lib/auth/session";
 import type { UserRole } from "@/types/database";
 
 /**
  * Satu-satunya sumber pemeriksaan role di server.
- * Hasil di-cache per render pass agar layout dan page tidak melakukan
- * query yang sama berulang kali.
+ * Berbagi memoisasi per-render dengan `getCurrentUser`/`getUserRole`
+ * (React cache) agar layout dan page tidak melakukan query yang sama
+ * berulang kali pada satu permintaan. Bukan cache lintas permintaan.
  */
 export const getSessionUser = cache(async () => {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) {
-    return { supabase, user: null, role: null as UserRole | null };
+    return { supabase: null, user: null, role: null as UserRole | null };
   }
 
-  const { data } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const supabase = await createClient();
+  const role = await getUserRole(user.id);
 
-  return {
-    supabase,
-    user,
-    role: normalizeUserRole(data?.role),
-  };
+  return { supabase, user, role };
 });
 
 /**
