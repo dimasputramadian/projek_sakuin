@@ -12,6 +12,7 @@ export default async function AuthenticatedAppLayout({
   children: React.ReactNode;
 }) {
   const supabase = await createClient();
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -20,28 +21,39 @@ export default async function AuthenticatedAppLayout({
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, hide_balances")
-    .eq("id", user.id)
-    .maybeSingle();
-
   const { data: roleRow } = await supabase
     .from("user_roles")
     .select("role")
     .eq("user_id", user.id)
     .maybeSingle();
 
+  // Admin tidak boleh masuk halaman member
+  if (normalizeUserRole(roleRow?.role) === "admin") {
+    redirect("/admin");
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("full_name, hide_balances")
+    .eq("id", user.id)
+    .maybeSingle();
+
   const fullName =
     profile?.full_name ||
     (user.user_metadata?.full_name as string | undefined) ||
     "";
+
   const hideBalances = profile?.hide_balances ?? false;
-  const isAdmin = normalizeUserRole(roleRow?.role) === "admin";
 
   return (
-    <PrivacyProvider initialHidden={hideBalances} userId={user.id}>
-      <AppShell fullName={fullName} email={user.email ?? ""} isAdmin={isAdmin}>
+    <PrivacyProvider
+      initialHidden={hideBalances}
+      userId={user.id}
+    >
+      <AppShell
+        fullName={fullName}
+        email={user.email ?? ""}
+      >
         {children}
       </AppShell>
     </PrivacyProvider>

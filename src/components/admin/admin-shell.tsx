@@ -5,7 +5,6 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
-  Wallet,
   LogOut,
   ShieldCheck,
   ArrowLeft,
@@ -110,14 +109,6 @@ export function AdminShell({
             </div>
           </div>
 
-          <Link
-            href="/dashboard"
-            className="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-sm font-medium text-[#241A16] hover:bg-[#F3E7D7] transition-colors"
-          >
-            <Wallet className="h-4 w-4" />
-            <span>Dashboard Keuangan</span>
-          </Link>
-
           <button
             type="button"
             onClick={handleLogout}
@@ -146,14 +137,6 @@ export function AdminShell({
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
-            <button
-              type="button"
-              onClick={handleLogout}
-              aria-label="Keluar"
-              className="p-2 rounded-lg border border-[#241A16]/15 bg-white text-[#C94A38] cursor-pointer"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
           </div>
         </div>
 
@@ -180,13 +163,6 @@ export function AdminShell({
               </Link>
             );
           })}
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold border border-[#E2D5C5] bg-white text-[#6E5E56]"
-          >
-            <Wallet className="h-3.5 w-3.5" />
-            Keuangan
-          </Link>
         </nav>
       </header>
 

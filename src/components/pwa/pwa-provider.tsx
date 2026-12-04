@@ -110,7 +110,10 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("appinstalled", handleAppInstalled);
 
-    if ("serviceWorker" in navigator) {
+   if (
+  process.env.NODE_ENV === "production" &&
+  "serviceWorker" in navigator
+) {
       navigator.serviceWorker
         .register("/sw.js", {
           scope: "/",
