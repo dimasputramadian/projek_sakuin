@@ -9,7 +9,7 @@
 ## Fitur Utama
 
 - **Landing Page & Autentikasi Lengkap**: Daftar, masuk, keluar, lupa kata sandi, reset kata sandi, dan proteksi rute berbasis Supabase Auth.
-- **Admin Foundation (V1.1)**: Role `admin`/`member`, dashboard admin berisi statistik pengguna dan grafik pertumbuhan, daftar pengguna dengan pencarian/filter/pagination, serta detail identitas dasar pengguna. Admin tidak dapat membuka data keuangan pribadi pengguna lain dan tetap memiliki akses ke dashboard keuangannya sendiri.
+- **Admin Foundation (V1.1)**: Role `admin`/`member`, dashboard admin berisi statistik pengguna dan grafik pertumbuhan, daftar pengguna dengan pencarian/filter/pagination, serta detail identitas dasar pengguna. Admin tidak dapat membuka data keuangan pribadi pengguna lain.
 - **Masukan Member & Analitik Admin (V1.2)**:
   - Halaman **Masukan** untuk member: rating 1–5 bintang, kategori Saran Fitur/Laporan Bug/UI-UX/Lainnya, pesan maksimal 1000 karakter, serta riwayat masukan beserta status penanganannya.
   - Halaman admin **Masukan** dengan statistik rating, distribusi bintang, pencarian, filter kategori/rating/status, pagination, detail, catatan internal admin, dan status `pending`/`reviewed`/`in_progress`/`resolved`.
@@ -64,7 +64,7 @@ npm install
    - Skrip ini menambahkan tabel `public.user_roles`, mengisi semua pengguna existing sebagai `member`, membuat trigger role untuk pengguna baru, mengaktifkan RLS, serta membuat RPC admin (`admin_dashboard_stats`, `admin_list_users`, `admin_get_user`).
    - **Jangan mengubah `0001_init.sql`.** Migration admin berdiri sendiri dan aman dijalankan setelah migration awal.
 5. Salin seluruh isi file [`supabase/migrations/0003_feedback_analytics.sql`](./supabase/migrations/0003_feedback_analytics.sql), lalu jalankan (*Run*).
-   - Skrip ini menambahkan tabel `public.feedback` dan `public.analytics_events`, RLS, trigger proteksi feedback, RPC member `submit_feedback`, RPC admin feedback, RPC tracking `track_page_view`, serta RPC agregasi `admin_analytics_overview`.
+   - Skrip ini menambahkan tabel `public.feedback`, `public.analytics_events`, dan `public.analytics_rate_limits`, RLS, trigger proteksi feedback, RPC member `submit_feedback`, RPC admin feedback, RPC tracking `track_page_view`, RPC rate limit atomik, serta RPC agregasi `admin_analytics_overview`.
    - **Jangan mengubah `0001_init.sql` atau `0002_admin_roles.sql`.** Migration V1.2 berdiri sendiri dan aman dijalankan setelah migration sebelumnya.
 6. Pada menu **Authentication → URL Configuration**:
    - Tambahkan `http://localhost:3000/auth/callback` (dan domain produksi Vercel Anda nanti) ke **Redirect URLs**.
@@ -148,7 +148,7 @@ Perilaku akses:
 - Guest yang membuka rute admin atau `/masukan` diarahkan ke `/login?redirect=...`.
 - Member yang membuka rute admin diarahkan ke `/dashboard`.
 - Admin yang membuka halaman auth diarahkan ke `/admin`.
-- Admin tetap dapat membuka dashboard keuangan pribadinya lewat tautan **Dashboard Keuangan** di sidebar admin.
+- Area admin hanya memuat navigasi admin dan tombol keluar; tidak ada tautan ke dashboard keuangan. Header mobile admin menyediakan tombol logout khusus.
 - Halaman admin memakai layout dan navigasi terpisah, dengan loading skeleton, empty state, dan error boundary.
 
 Batas keamanan:
@@ -163,10 +163,10 @@ Batas keamanan:
 
 ### Privasi analitik
 
-- Path yang dilacak dibatasi whitelist halaman publik/member: `/`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/offline`, `/dashboard`, `/transaksi`, `/dompet`, `/tabungan`, `/laporan`, `/pengaturan`, dan `/masukan`.
-- Area admin, autentikasi callback, dan API tidak dilacak. Query string dan hash tidak pernah dikirim.
-- Pengguna login diidentifikasi dari sesi Supabase yang tervalidasi (`auth.uid()`), bukan dari `user_id` kiriman client. Tamu memakai UUID pseudonim acak di `localStorage`.
-- Database menolak event duplikat dalam 4 detik dan membatasi 120 event per jam per identitas. Tidak ada alamat IP, user agent, atau fingerprint perangkat yang disimpan.
+- Path yang dilacak dibatasi whitelist halaman publik/member: `/`, `/offline`, `/dashboard`, `/transaksi`, `/dompet`, `/tabungan`, `/laporan`, `/pengaturan`, dan `/masukan`.
+- Halaman autentikasi (`/login`, `/register`, `/forgot-password`, `/reset-password`), area admin, auth callback, dan API tidak dilacak. Query string dan hash tidak pernah dikirim.
+- Pengguna login diidentifikasi dari sesi Supabase yang tervalidasi (`auth.uid()`), bukan dari `user_id` kiriman client. Tamu memakai UUID pseudonim yang dibuat server dan disimpan dalam cookie `httpOnly`; UUID dari `localStorage`/client tidak dipercaya.
+- Database menolak event duplikat dalam 4 detik dan membatasi 120 event per jam per identitas. Penghitung rate limit bersifat atomik dengan row lock, ditambah pagar global 300 event per menit dan 3.000 event per jam untuk mencegah banjir event lewat penggantian UUID tamu atau request bersamaan. Tidak ada alamat IP, user agent, atau fingerprint perangkat yang disimpan.
 
 ---
 

@@ -197,7 +197,7 @@ Tombol mata untuk menyembunyikan nominal pada dashboard dan ringkasan dompet; si
 - Halaman `/admin/users` menampilkan nama, email, role, tanggal pendaftaran, pencarian nama/email, filter role, dan pagination.
 - Halaman `/admin/users/[id]` menampilkan detail identitas dasar pengguna dan batas akses admin.
 - Akses halaman admin divalidasi di proxy, server layout/page, dan RPC database. Guest diarahkan ke login; member diarahkan ke `/dashboard`; admin diarahkan ke `/admin` setelah login.
-- Admin tetap dapat mengakses dashboard keuangan pribadinya sendiri.
+- Area admin tidak menampilkan tautan ke dashboard keuangan pribadi. Header mobile admin menyediakan tombol logout agar admin dapat keluar tanpa membuka halaman member.
 - Admin tidak dapat mengakses dompet, transaksi, tabungan, laporan, atau saldo pengguna lain. Tidak ada policy admin pada tabel keuangan.
 - Area admin memakai layout dan navigasi terpisah dengan loading skeleton, empty state, error boundary, dan tampilan responsif.
 - Perubahan role hanya dilakukan lewat SQL Editor/service role; panduan promosi admin pertama tersedia di README.
@@ -220,8 +220,8 @@ Tombol mata untuk menyembunyikan nominal pada dashboard dan ringkasan dompet; si
 - `/admin/analytics` menampilkan total page view, page view periode, perkiraan pengunjung unik, user aktif, page view tamu vs member, grafik harian dan bulanan, halaman populer, serta user terakhir aktif.
 - Periode analitik dapat dipilih 7, 30, atau 90 hari; tren bulanan mencakup 12 bulan terakhir.
 - Pelacakan SPA hanya mengirim path halaman yang masuk whitelist. Area admin, autentikasi, dan API tidak dilacak; query string dan hash tidak dikirim.
-- Pengguna login memakai identitas sesi tervalidasi (`auth.uid()`); tamu memakai UUID pseudonim acak di browser. Tidak ada alamat IP, user agent, fingerprint perangkat, isi transaksi, atau saldo yang disimpan.
-- Database melakukan deduplikasi event dalam 4 detik dan rate limit 120 event per jam per identitas.
+- Pengguna login memakai identitas sesi tervalidasi (`auth.uid()`); tamu memakai UUID pseudonim yang dibuat server dan disimpan dalam cookie `httpOnly`, bukan UUID kiriman client. Tidak ada alamat IP, user agent, fingerprint perangkat, isi transaksi, atau saldo yang disimpan.
+- Database melakukan deduplikasi event dalam 4 detik dan rate limit 120 event per jam per identitas. Penghitung memakai row lock atomik, ditambah pagar global 300 event per menit dan 3.000 event per jam agar penggantian UUID tamu atau request bersamaan tidak mudah melewati batas.
 - `public.analytics_events` tidak dapat dibaca/ditulis langsung oleh client; admin hanya membaca agregat lewat RPC yang memeriksa `public.is_admin()`.
 - Halaman Pengaturan dan footer landing memuat penjelasan privasi pelacakan.
 
@@ -271,7 +271,7 @@ Gunakan data transaksi sebagai sumber kebenaran saldo. Jangan menyimpan saldo mu
 | /admin/analytics | Analitik pengunjung (khusus admin) |
 | /api/analytics/track | Endpoint internal pencatatan page view (tanpa akses baca) |
 
-Desktop: sidebar sederhana untuk Dashboard, Transaksi, Dompet, Tabungan, Laporan, Masukan, Pengaturan, ditambah tautan **Area Admin** hanya untuk admin. Mobile: bottom navigation untuk Beranda, Transaksi, Dompet, Tabungan, dan Lainnya, dengan akses Masukan/Pengaturan di header. Area `/admin` memakai sidebar/navigasi terpisah dan tautan kembali ke dashboard keuangan. Tombol tambah transaksi mudah dijangkau, tanpa menutupi konten.
+Desktop: sidebar sederhana untuk Dashboard, Transaksi, Dompet, Tabungan, Laporan, Masukan, Pengaturan, ditambah tautan **Area Admin** hanya untuk admin. Mobile: bottom navigation untuk Beranda, Transaksi, Dompet, Tabungan, dan Lainnya, dengan akses Masukan/Pengaturan di header. Area `/admin` memakai sidebar/navigasi terpisah tanpa tautan ke dashboard keuangan, dengan tombol logout di sidebar desktop dan header mobile. Tombol tambah transaksi mudah dijangkau, tanpa menutupi konten.
 
 ## 10. Design system — editorial minimalism
 
@@ -321,7 +321,8 @@ Seluruh tabel milik pengguna mempunyai owner via user_id yang mereferensikan aut
 | savings_goals | id, user_id, name, target_amount_idr, deadline (nullable), archived_at, created_at |
 | savings_contributions | id, user_id, goal_id, wallet_id, direction (allocate/release), amount_idr, created_at |
 | feedback | id, user_id, rating (1–5), category, message, status, admin_note (internal), reviewed_by, reviewed_at, created_at, updated_at |
-| analytics_events | id, occurred_at, event_date (Asia/Jakarta), path, user_id (nullable), visitor_id (UUID pseudonim) |
+| analytics_events | id, occurred_at, event_date (Asia/Jakarta), path, user_id (nullable), visitor_id (UUID pseudonim dari cookie server) |
+| analytics_rate_limits | bucket_key, window_start, event_count, updated_at (internal, tanpa akses client) |
 
 Gunakan bigint atau integer fixed precision untuk nominal IDR; validasi representasi aman pada batas aplikasi. Buat unique constraint dan FK komposit (user_id, id) atau mekanisme setara untuk mencegah relasi lintas pemilik. Tentukan source/destination/category yang valid untuk tiap tipe transaksi dengan constraint. Indeks untuk pencarian transaksi dan alokasi per pemilik.
 
@@ -335,8 +336,9 @@ Feedback dan analitik memakai prinsip data minimum:
 - Member hanya memiliki policy SELECT untuk baris feedback miliknya. Kolom `admin_note`, `reviewed_by`, dan `reviewed_at` tidak diberikan dalam grant kolom authenticated; admin membacanya lewat RPC.
 - RPC admin feedback (`admin_feedback_stats`, `admin_list_feedback`, `admin_get_feedback`, `admin_update_feedback`) memeriksa `is_admin()` dan memakai `search_path = ''`.
 - `public.analytics_events` tidak memiliki grant SELECT/INSERT/UPDATE/DELETE untuk `anon` maupun `authenticated`. Penulisan hanya lewat `track_page_view`; pembacaan hanya lewat `admin_analytics_overview`.
-- `track_page_view` memvalidasi whitelist path, menolak query/hash, mengambil `auth.uid()` untuk pengguna login, dan memakai UUID pseudonim hanya untuk tamu. Tidak ada IP mentah, user agent, atau fingerprint perangkat.
-- Endpoint `/api/analytics/track` hanya menerima path + visitor ID, tidak mengembalikan data, dan mengabaikan kegagalan agar tidak mengganggu aplikasi.
+- `track_page_view` memvalidasi whitelist path, menolak query/hash serta halaman autentikasi/admin, mengambil `auth.uid()` untuk pengguna login, dan memakai UUID pseudonim dari cookie `httpOnly` server hanya untuk tamu. Tidak ada IP mentah, user agent, atau fingerprint perangkat.
+- `track_page_view` memakai advisory lock per identitas dan row lock pada `analytics_rate_limits`, sehingga request bersamaan tidak dapat melewati deduplikasi/rate limit. Pagar global membatasi dampak penggantian UUID tamu.
+- Endpoint `/api/analytics/track` hanya menerima path, membuat/membaca cookie identitas tamu di server, tidak mengembalikan data, dan mengabaikan kegagalan agar tidak mengganggu aplikasi.
 
 ## 12. Nonfunctional requirements
 
@@ -374,7 +376,7 @@ Feedback dan analitik memakai prinsip data minimum:
 | T18 | Guest/member membuka `/admin` atau endpoint admin | Guest diarahkan ke login; member diarahkan ke dashboard; RPC menolak dengan error otorisasi |
 | T19 | Pengguna mencoba mengubah role sendiri atau pengguna lain | Ditolak database; tidak ada jalur tulis role dari client |
 | T20 | Admin mencoba membaca dompet/transaksi/tabungan pengguna lain | Ditolak RLS; area admin hanya menampilkan identitas dasar |
-| T21 | Admin login, lalu membuka dashboard keuangan | Admin diarahkan ke `/admin` saat login tanpa tujuan spesifik dan tetap dapat membuka `/dashboard` miliknya |
+| T21 | Admin login, lalu berada di area admin | Admin diarahkan ke `/admin` saat login tanpa tujuan spesifik; area admin tidak menampilkan tautan dashboard keuangan dan tombol logout mobile berfungsi |
 | T22 | Member mengirim feedback valid | Feedback tersimpan atas `auth.uid()`, muncul di riwayat sendiri, status awal `pending` |
 | T23 | Member mengirim rating/kategori/pesan tidak valid atau terlalu panjang | Ditolak client dan database; tidak ada baris tersimpan |
 | T24 | Member mencoba membaca/mengubah feedback pengguna lain atau `admin_note` | Ditolak RLS/grant; hanya feedback sendiri yang terbaca |
@@ -382,6 +384,8 @@ Feedback dan analitik memakai prinsip data minimum:
 | T26 | Guest/member membuka `/admin/feedback`, `/admin/analytics`, atau RPC admin | Guest diarahkan ke login; member diarahkan ke dashboard; RPC menolak dengan error otorisasi |
 | T27 | Navigasi SPA membuka halaman publik/member | Event path tercatat; duplikat cepat dan path admin/auth/API ditolak; query string tidak tersimpan |
 | T28 | Admin membuka `/admin/analytics` | Statistik, grafik, halaman populer, dan user aktif tampil dari data nyata; tabel mentah tidak dapat diakses client |
+| T29 | Tamu mencoba mengganti UUID di localStorage atau mengirim banyak request bersamaan | Identitas tamu tetap berasal dari cookie `httpOnly` server; rate limit atomik dan pagar global menolak kelebihan event |
+| T30 | Navigasi ke `/login`, `/register`, atau area admin | Tidak ada event analytics baru yang tersimpan untuk path tersebut |
 
 Unit test untuk kalkulasi, integration test untuk database/RLS dan transaksi atomic, serta smoke test alur end-to-end. Uji data baru dan data yang sudah ada.
 

@@ -54,8 +54,9 @@ create trigger trg_feedback_updated_at
 -- 2. TABEL ANALYTICS MENTAH
 -- ----------------------------------------------------------------------------
 -- Tidak menyimpan IP mentah, user agent, fingerprint perangkat, query string,
--- isi transaksi, saldo, maupun path area admin. Identitas pengunjung guest
--- hanya berupa UUID pseudonim acak dari browser.
+-- isi transaksi, saldo, maupun path area admin/autentikasi. Identitas pengunjung
+-- guest hanya berupa UUID pseudonim acak yang dibuat dan disimpan server dalam
+-- cookie httpOnly.
 
 create table if not exists public.analytics_events (
   id bigint generated always as identity primary key,
@@ -80,12 +81,26 @@ create index if not exists idx_analytics_events_user_time
 create index if not exists idx_analytics_events_path
   on public.analytics_events(path);
 
+-- Penghitung rate limit atomik. Tabel ini hanya diakses oleh fungsi security
+-- definer; client tidak memiliki grant apa pun. Bucket identity memakai hash
+-- pseudonim, sedangkan bucket global membatasi lonjakan lintas identitas agar
+-- penggantian UUID tamu tidak cukup untuk membanjiri analytics.
+create table if not exists public.analytics_rate_limits (
+  bucket_key text primary key,
+  window_start timestamptz not null,
+  event_count int not null default 0 check (event_count >= 0),
+  updated_at timestamptz not null default now()
+);
+
+revoke all on table public.analytics_rate_limits from anon, authenticated;
+
 -- ----------------------------------------------------------------------------
 -- 3. ROW LEVEL SECURITY
 -- ----------------------------------------------------------------------------
 
 alter table public.feedback enable row level security;
 alter table public.analytics_events enable row level security;
+alter table public.analytics_rate_limits enable row level security;
 
 drop policy if exists "Users can view own feedback" on public.feedback;
 create policy "Users can view own feedback"
@@ -495,6 +510,70 @@ grant execute on function public.admin_update_feedback(uuid, text, text)
 -- 10. RPC TRACKING — PAGE VIEW
 -- ----------------------------------------------------------------------------
 
+-- Mengambil satu jatah pada bucket rate limit secara atomik. Row lock membuat
+-- request bersamaan tidak dapat lolos hanya karena membaca hitungan yang sama.
+create or replace function public.consume_analytics_rate_limit(
+  p_bucket_key text,
+  p_window_seconds int,
+  p_limit int
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_now timestamptz := now();
+  v_window_start timestamptz;
+  v_count int;
+begin
+  if p_bucket_key is null
+    or btrim(p_bucket_key) = ''
+    or p_window_seconds <= 0
+    or p_limit <= 0 then
+    return false;
+  end if;
+
+  insert into public.analytics_rate_limits (
+    bucket_key, window_start, event_count, updated_at
+  )
+  values (p_bucket_key, v_now, 1, v_now)
+  on conflict (bucket_key) do nothing;
+
+  select window_start, event_count into v_window_start, v_count
+  from public.analytics_rate_limits
+  where bucket_key = p_bucket_key
+  for update;
+
+  if v_window_start is null
+    or v_window_start <= v_now - make_interval(secs => p_window_seconds) then
+    update public.analytics_rate_limits
+    set window_start = v_now,
+        event_count = 1,
+        updated_at = v_now
+    where bucket_key = p_bucket_key;
+    return true;
+  end if;
+
+  if v_count >= p_limit then
+    update public.analytics_rate_limits
+    set updated_at = v_now
+    where bucket_key = p_bucket_key;
+    return false;
+  end if;
+
+  update public.analytics_rate_limits
+  set event_count = v_count + 1,
+      updated_at = v_now
+  where bucket_key = p_bucket_key;
+
+  return true;
+end;
+$$;
+
+revoke all on function public.consume_analytics_rate_limit(text, int, int)
+  from public;
+
 create or replace function public.track_page_view(
   p_path text,
   p_visitor_id uuid
@@ -507,17 +586,13 @@ as $$
 declare
   v_user_id uuid := auth.uid();
   v_path text := btrim(coalesce(p_path, ''));
+  v_identity text;
   v_recent_count int;
-  v_hour_count int;
 begin
-  -- Whitelist rute publik/member. Area admin, auth, API, dan path dinamis
-  -- tidak pernah masuk tabel analytics.
+  -- Whitelist rute publik/member. Area admin, autentikasi, API, dan path
+  -- dinamis tidak pernah masuk tabel analytics.
   if v_path not in (
     '/',
-    '/login',
-    '/register',
-    '/forgot-password',
-    '/reset-password',
     '/offline',
     '/dashboard',
     '/transaksi',
@@ -538,6 +613,12 @@ begin
     return false;
   end if;
 
+  v_identity := coalesce(v_user_id::text, 'guest:' || p_visitor_id::text);
+
+  -- Serialisasi per identitas: request bersamaan dari UUID/user yang sama tidak
+  -- dapat sama-sama lolos deduplikasi sebelum salah satunya melakukan insert.
+  perform pg_advisory_xact_lock(hashtextextended(v_identity, 0));
+
   -- Deduplikasi server: maksimal satu event per identitas setiap 4 detik.
   select count(*) into v_recent_count
   from public.analytics_events
@@ -555,20 +636,20 @@ begin
     return false;
   end if;
 
-  -- Rate limit: maksimal 120 event per jam per identitas pengunjung.
-  select count(*) into v_hour_count
-  from public.analytics_events
-  where occurred_at > now() - interval '1 hour'
-    and (
-      (v_user_id is not null and user_id = v_user_id)
-      or (
-        v_user_id is null
-        and user_id is null
-        and visitor_id = p_visitor_id
-      )
-    );
+  -- Rate limit per identitas: maksimal 120 event per jam.
+  if not public.consume_analytics_rate_limit(
+    'identity:' || md5(v_identity), 3600, 120
+  ) then
+    return false;
+  end if;
 
-  if v_hour_count >= 120 then
+  -- Pagar global: penggantian UUID tamu tetap dibatasi oleh kuota lintas
+  -- identitas, sehingga tidak bisa dipakai untuk membanjiri tabel analytics.
+  if not public.consume_analytics_rate_limit('global:minute', 60, 300) then
+    return false;
+  end if;
+
+  if not public.consume_analytics_rate_limit('global:hour', 3600, 3000) then
     return false;
   end if;
 

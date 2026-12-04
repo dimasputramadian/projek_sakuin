@@ -410,10 +410,10 @@ export default function LandingPage() {
               Catatan privasi:
             </span>{" "}
             Sakuin mencatat kunjungan halaman secara terbatas (path halaman,
-            waktu, dan ID akun atau ID pseudonim acak) untuk memahami penggunaan
-            aplikasi. Isi transaksi, nominal saldo, query string, alamat IP,
-            user agent, dan fingerprint perangkat tidak disimpan. Area admin dan
-            autentikasi tidak dilacak.
+            waktu, dan ID akun atau ID pseudonim dalam cookie httpOnly dari
+            server) untuk memahami penggunaan aplikasi. Isi transaksi, nominal
+            saldo, query string, alamat IP, user agent, dan fingerprint perangkat
+            tidak disimpan. Area admin dan autentikasi tidak dilacak.
           </p>
         </div>
       </footer>

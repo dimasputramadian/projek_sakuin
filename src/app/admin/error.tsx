@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { AlertTriangle, RotateCcw, Wallet } from "lucide-react";
-import Link from "next/link";
+import { AlertTriangle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function AdminError({
@@ -39,12 +38,6 @@ export default function AdminError({
         <Button type="button" onClick={reset}>
           <RotateCcw className="h-4 w-4" />
           Coba lagi
-        </Button>
-        <Button asChild variant="outline">
-          <Link href="/dashboard">
-            <Wallet className="h-4 w-4" />
-            Dashboard keuangan
-          </Link>
         </Button>
       </div>
     </div>

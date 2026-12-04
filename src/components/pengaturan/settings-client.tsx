@@ -352,8 +352,8 @@ export function SettingsClient() {
               Sakuin mencatat kunjungan halaman secara terbatas untuk memahami
               halaman mana yang paling membantu dan mana yang perlu diperbaiki.
               Yang dicatat hanya path halaman publik/member, waktu kunjungan,
-              dan ID akun (untuk pengguna login) atau ID pseudonim acak di
-              browser (untuk tamu).
+              dan ID akun (untuk pengguna login) atau ID pseudonim acak dalam
+              cookie httpOnly dari server (untuk tamu).
             </p>
             <p className="text-sm text-[#6E5E56] mt-2 leading-relaxed">
               Sakuin tidak menyimpan isi transaksi, nominal saldo, query string,

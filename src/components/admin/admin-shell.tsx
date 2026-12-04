@@ -7,7 +7,6 @@ import {
   Users,
   LogOut,
   ShieldCheck,
-  ArrowLeft,
   MessageSquareText,
   BarChart3,
 } from "lucide-react";
@@ -144,13 +143,15 @@ export function AdminShell({
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <Link
-              href="/dashboard"
-              aria-label="Kembali ke dashboard keuangan"
-              className="p-2 rounded-lg border border-[#241A16]/15 bg-white text-[#241A16]"
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Keluar dari akun admin"
+              title="Keluar"
+              className="p-2 rounded-lg border border-[#241A16]/15 bg-white text-[#C94A38] hover:bg-[#FBE9E7] transition-colors cursor-pointer"
             >
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
         </div>
 

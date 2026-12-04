@@ -9,7 +9,6 @@ import {
   Mail,
   ShieldCheck,
   UserRound,
-  Wallet,
 } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { fetchAdminUser } from "@/lib/admin/data";
@@ -190,28 +189,6 @@ export default async function AdminUserDetailPage({
                   tidak ada jalur eskalasi hak akses dari aplikasi.
                 </p>
               </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-[#E2D5C5] bg-white p-5 flex items-start gap-3">
-            <span className="h-9 w-9 rounded-lg bg-[#FCECD4] text-[#241A16] border border-[#241A16]/10 flex items-center justify-center shrink-0">
-              <Wallet className="h-4 w-4" />
-            </span>
-            <div>
-              <h2 className="font-heading text-base font-bold text-[#241A16]">
-                Dashboard keuangan tetap terpisah
-              </h2>
-              <p className="text-sm text-[#6E5E56] mt-1 leading-relaxed">
-                Sebagai admin, kamu tetap bisa membuka dashboard keuangan pribadi
-                milikmu sendiri lewat navigasi admin.
-              </p>
-              <Link
-                href="/dashboard"
-                className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#2A7B6F] hover:underline"
-              >
-                Buka dashboard keuangan
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
             </div>
           </div>
         </div>
