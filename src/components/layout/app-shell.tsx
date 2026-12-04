@@ -19,6 +19,7 @@ import {
   EyeOff,
   LogOut,
   WifiOff,
+  ShieldCheck,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -35,10 +36,12 @@ const MOBILE_NAV_ITEMS = NAV_ITEMS.slice(0, 5);
 export function AppShell({
   fullName,
   email,
+  isAdmin = false,
   children,
 }: {
   fullName: string;
   email: string;
+  isAdmin?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -109,6 +112,16 @@ export function AppShell({
               );
             })}
           </nav>
+
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold border border-[#241A16]/15 bg-white text-[#241A16] hover:bg-[#F3E7D7] transition-colors"
+            >
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[#2A7B6F]" />
+              <span>Area Admin</span>
+            </Link>
+          )}
         </div>
 
         <div className="pt-4 border-t border-[#E2D5C5] space-y-3">
@@ -133,6 +146,15 @@ export function AppShell({
       <header className="lg:hidden sticky top-0 z-20 bg-[#FAF2E8]/95 border-b border-[#241A16]/15 pt-[env(safe-area-inset-top)] px-4 min-h-14 flex items-center justify-between">
         <Logo href="/dashboard" size="sm" />
         <div className="flex items-center gap-2">
+          {isAdmin && (
+            <Link
+              href="/admin"
+              aria-label="Area admin"
+              className="p-2 rounded-lg border border-[#241A16]/15 bg-white text-[#2A7B6F]"
+            >
+              <ShieldCheck className="h-4 w-4" />
+            </Link>
+          )}
           <button
             type="button"
             onClick={toggleHideBalances}

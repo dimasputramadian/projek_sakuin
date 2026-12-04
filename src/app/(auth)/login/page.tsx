@@ -4,6 +4,7 @@ import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { normalizeUserRole, roleHomePath } from "@/lib/auth/role";
 import { safeInternalRedirect } from "@/lib/safe-redirect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +14,8 @@ import { Loader2, AlertCircle } from "lucide-react";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = safeInternalRedirect(searchParams.get("redirect"), "/dashboard");
+  const requestedRedirect = searchParams.get("redirect");
+  const redirectTo = safeInternalRedirect(requestedRedirect, "/dashboard");
   const callbackError = searchParams.get("error");
 
   const [email, setEmail] = useState("");
@@ -30,10 +32,11 @@ function LoginForm() {
 
     try {
       const supabase = createClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
+      const { data: signInData, error: signInError } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
 
       if (signInError) {
         if (signInError.message.includes("Invalid login credentials")) {
@@ -46,7 +49,23 @@ function LoginForm() {
         return;
       }
 
-      router.push(redirectTo);
+      const { data: roleRow } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", signInData.user.id)
+        .maybeSingle();
+
+      const role = normalizeUserRole(roleRow?.role);
+      const homePath = roleHomePath(role);
+
+      // Hormati tujuan awal hanya jika diizinkan role. Tanpa `redirect`,
+      // admin diarahkan ke /admin dan member ke /dashboard.
+      let destination = requestedRedirect ? redirectTo : homePath;
+      if (destination.startsWith("/admin") && role !== "admin") {
+        destination = "/dashboard";
+      }
+
+      router.push(destination);
       router.refresh();
     } catch (err) {
       setError(

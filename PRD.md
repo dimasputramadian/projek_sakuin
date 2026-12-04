@@ -3,12 +3,12 @@
 
 | Dokumen | Detail |
 |---|---|
-| Versi | 1.0 — MVP |
+| Versi | 1.1 — Admin Foundation |
 | Pemilik produk | Dimas Putra Madian |
 | Jenis produk | Personal finance tracker (web app) |
 | Target | Mahasiswa dan anak muda Indonesia |
 | Platform | Mobile-first responsive web |
-| Status | Spesifikasi siap implementasi |
+| Status | MVP + Admin Foundation; migration `0002_admin_roles.sql` perlu dijalankan di Supabase |
 | Bahasa / mata uang | Indonesia / IDR |
 | Zona waktu | Asia/Jakarta |
 
@@ -60,10 +60,13 @@ Target waktu merupakan sasaran desain yang perlu divalidasi melalui uji pengguna
 | F10 | Budget berdasarkan kategori | P1 — setelah MVP |
 | F11 | PWA installable | P1 — Diimplementasikan |
 | F12 | Catatan utang/piutang dan tagihan rutin | P2 — pengembangan berikutnya |
+| F13 | Admin foundation: role, dashboard admin, daftar pengguna | P0 — V1.1 |
 
 ### Di luar scope MVP
 
-Tidak ada AI chatbot, sinkronisasi rekening bank, pembayaran, investasi, pinjaman, OCR struk, kalkulasi pajak, multi-currency, kolaborasi rekening, admin dashboard, atau notifikasi otomatis. Aplikasi tidak mengirim, menyimpan, atau memindahkan uang sungguhan. Semua saldo adalah catatan pengguna.
+Tidak ada AI chatbot, sinkronisasi rekening bank, pembayaran, investasi, pinjaman, OCR struk, kalkulasi pajak, multi-currency, kolaborasi rekening, atau notifikasi otomatis. Aplikasi tidak mengirim, menyimpan, atau memindahkan uang sungguhan. Semua saldo adalah catatan pengguna.
+
+Admin foundation V1.1 hanya mencakup role dan identitas dasar pengguna. Manajemen role dari UI, analitik feedback/visitor, dan alat operasional lanjutan berada di luar scope V1.1 (V1.2).
 
 ## 6. User journey
 
@@ -182,6 +185,21 @@ Tombol mata untuk menyembunyikan nominal pada dashboard dan ringkasan dompet; si
 - **Larangan transaksi offline:** Seluruh mutasi transaksi, dompet, dan alokasi tabungan dinonaktifkan saat offline untuk mencegah inkonsistensi saldo.
 - Navigasi mobile mendukung `viewport-fit=cover` dan `env(safe-area-inset-*)` agar aman di perangkat berponi maupun mode standalone.
 
+### F13 — Admin foundation (V1.1)
+
+- Role aplikasi hanya `admin` dan `member`; semua pengguna baru dan existing default `member`.
+- Tabel `public.user_roles` terpisah dari `profiles`, dilindungi RLS, dan tidak memiliki policy tulis untuk client.
+- Pengguna hanya dapat membaca role miliknya; admin dapat membaca seluruh role dan profil dasar pengguna.
+- Pengguna tidak dapat mengubah role miliknya sendiri atau role pengguna lain dari aplikasi.
+- Halaman `/admin` menampilkan total pengguna, jumlah member/admin, pendaftaran hari ini dan bulan ini (Asia/Jakarta), grafik pertumbuhan 12 bulan, serta pengguna terbaru.
+- Halaman `/admin/users` menampilkan nama, email, role, tanggal pendaftaran, pencarian nama/email, filter role, dan pagination.
+- Halaman `/admin/users/[id]` menampilkan detail identitas dasar pengguna dan batas akses admin.
+- Akses halaman admin divalidasi di proxy, server layout/page, dan RPC database. Guest diarahkan ke login; member diarahkan ke `/dashboard`; admin diarahkan ke `/admin` setelah login.
+- Admin tetap dapat mengakses dashboard keuangan pribadinya sendiri.
+- Admin tidak dapat mengakses dompet, transaksi, tabungan, laporan, atau saldo pengguna lain. Tidak ada policy admin pada tabel keuangan.
+- Area admin memakai layout dan navigasi terpisah dengan loading skeleton, empty state, error boundary, dan tampilan responsif.
+- Perubahan role hanya dilakukan lewat SQL Editor/service role; panduan promosi admin pertama tersedia di README.
+
 ## 8. Business rules dan kalkulasi
 
 Gunakan data transaksi sebagai sumber kebenaran saldo. Jangan menyimpan saldo mutable yang bisa tidak sesuai dengan ledger.
@@ -214,13 +232,16 @@ Gunakan data transaksi sebagai sumber kebenaran saldo. Jangan menyimpan saldo mu
 | /auth/callback | Callback auth |
 | /onboarding | Setup dompet awal |
 | /dashboard | Ringkasan |
-| /transactions | Daftar dan form transaksi |
-| /wallets | Kelola dompet |
-| /savings | Target tabungan |
-| /reports | Laporan |
-| /settings | Profil dan kategori |
+| /transaksi | Daftar dan form transaksi |
+| /dompet | Kelola dompet |
+| /tabungan | Target tabungan |
+| /laporan | Laporan |
+| /pengaturan | Profil dan kategori |
+| /admin | Dashboard admin (khusus admin) |
+| /admin/users | Daftar pengguna (khusus admin) |
+| /admin/users/[id] | Detail pengguna (khusus admin) |
 
-Desktop: sidebar sederhana untuk Dashboard, Transaksi, Dompet, Tabungan, Laporan, Pengaturan. Mobile: bottom navigation untuk Beranda, Transaksi, Dompet, Tabungan, dan Lainnya (akses Laporan/Pengaturan). Tombol tambah transaksi mudah dijangkau, tanpa menutupi konten.
+Desktop: sidebar sederhana untuk Dashboard, Transaksi, Dompet, Tabungan, Laporan, Pengaturan, ditambah tautan **Area Admin** hanya untuk admin. Mobile: bottom navigation untuk Beranda, Transaksi, Dompet, Tabungan, dan Lainnya (akses Laporan/Pengaturan), dengan akses admin di header. Area `/admin` memakai sidebar/navigasi terpisah dan tautan kembali ke dashboard keuangan. Tombol tambah transaksi mudah dijangkau, tanpa menutupi konten.
 
 ## 10. Design system — editorial minimalism
 
@@ -263,6 +284,7 @@ Seluruh tabel milik pengguna mempunyai owner via user_id yang mereferensikan aut
 | Tabel | Field inti |
 |---|---|
 | profiles | id (=auth.users.id), display_name, hide_amounts, created_at, updated_at |
+| user_roles | user_id (=auth.users.id), role (`admin`/`member`), created_at, updated_at |
 | wallets | id, user_id, name, type, opening_balance_idr, opening_date, archived_at, created_at |
 | categories | id, user_id, name, type, archived_at |
 | transactions | id, user_id, type, amount_idr, source_wallet_id (nullable), destination_wallet_id (nullable), category_id (nullable), transaction_date, note, created_at, updated_at |
@@ -272,6 +294,8 @@ Seluruh tabel milik pengguna mempunyai owner via user_id yang mereferensikan aut
 Gunakan bigint atau integer fixed precision untuk nominal IDR; validasi representasi aman pada batas aplikasi. Buat unique constraint dan FK komposit (user_id, id) atau mekanisme setara untuk mencegah relasi lintas pemilik. Tentukan source/destination/category yang valid untuk tiap tipe transaksi dengan constraint. Indeks untuk pencarian transaksi dan alokasi per pemilik.
 
 RLS aktif untuk seluruh tabel aplikasi; penyimpanan langsung ke tabel finansial yang membutuhkan operasi atomic harus dibatasi agar tidak dapat melewati prosedur bisnis. Jika menggunakan SECURITY DEFINER, tetapkan search_path aman, verifikasi auth.uid(), batasi execute grant, dan validasi seluruh foreign key/kepemilikan. Tidak mengandalkan ID pengguna yang dikirim client. Jangan menaruh service role key di client.
+
+Admin memakai helper `public.is_admin()` yang `security definer` dan tidak rekursif. RPC admin hanya mengembalikan identitas dasar dari `auth.users`/`profiles` dan selalu memeriksa `is_admin()` di server. Tidak ada policy admin pada tabel keuangan, sehingga admin tidak dapat membaca data pribadi pengguna lain meskipun memanggil API langsung.
 
 ## 12. Nonfunctional requirements
 
@@ -306,6 +330,10 @@ RLS aktif untuk seluruh tabel aplikasi; penyimpanan langsung ke tabel finansial 
 | T15 | Buka mobile 360 px | Tidak ada overflow, navigasi dan modal/form dapat digunakan |
 | T16 | Arsip dompet/target yang masih memiliki saldo/alokasi | Ditolak; arsip kosong tetap menyimpan riwayat |
 | T17 | Gagal jaringan saat submit | Tidak membuat transaksi ganda; pengguna memperoleh pesan error |
+| T18 | Guest/member membuka `/admin` atau endpoint admin | Guest diarahkan ke login; member diarahkan ke dashboard; RPC menolak dengan error otorisasi |
+| T19 | Pengguna mencoba mengubah role sendiri atau pengguna lain | Ditolak database; tidak ada jalur tulis role dari client |
+| T20 | Admin mencoba membaca dompet/transaksi/tabungan pengguna lain | Ditolak RLS; area admin hanya menampilkan identitas dasar |
+| T21 | Admin login, lalu membuka dashboard keuangan | Admin diarahkan ke `/admin` saat login tanpa tujuan spesifik dan tetap dapat membuka `/dashboard` miliknya |
 
 Unit test untuk kalkulasi, integration test untuk database/RLS dan transaksi atomic, serta smoke test alur end-to-end. Uji data baru dan data yang sudah ada.
 
@@ -317,12 +345,14 @@ Unit test untuk kalkulasi, integration test untuk database/RLS dan transaksi ato
 | 2 — Finance core | Onboarding, dompet, kategori, transaksi, transfer, business rules |
 | 3 — Insights | Dashboard, ringkasan bulanan, savings goals, laporan, CSV |
 | 4 — Hardening | RLS tests, integration tests, validasi, responsive refinement, production build dan deployment readiness |
+| 5 — Admin foundation (V1.1) | Role `admin`/`member`, RLS `user_roles`, RPC admin, dashboard & daftar pengguna, redirect berbasis role, dokumentasi promosi admin |
 
 Target awal empat hari pengerjaan intensif sebagai estimasi, bukan tenggat pasti. Jangan mulai fitur P1 sebelum P0 lulus pengujian.
 
 ## 15. Definition of done
 
 - Semua fungsi P0 diimplementasikan dan end-to-end working memakai Supabase yang dikonfigurasi.
+- Admin foundation V1.1: migration `0002_admin_roles.sql` tersedia, role default member, akses admin divalidasi server + RLS, dan data keuangan pengguna lain tetap tertutup.
 - Seluruh acceptance criteria kritis lulus; tidak ada kebocoran data atau double counting.
 - Lint, TypeScript check, tests, dan production build lulus.
 - UI mengikuti design direction, tampil baik pada mobile dan desktop.

@@ -9,6 +9,7 @@
 ## Fitur Utama
 
 - **Landing Page & Autentikasi Lengkap**: Daftar, masuk, keluar, lupa kata sandi, reset kata sandi, dan proteksi rute berbasis Supabase Auth.
+- **Admin Foundation (V1.1)**: Role `admin`/`member`, dashboard admin berisi statistik pengguna dan grafik pertumbuhan, daftar pengguna dengan pencarian/filter/pagination, serta detail identitas dasar pengguna. Admin tidak dapat membuka data keuangan pribadi pengguna lain dan tetap memiliki akses ke dashboard keuangannya sendiri.
 - **Dashboard Ringkas & Jujur**:
   - Total saldo seluruh dompet.
   - Saldo yang tersedia untuk dibelanjakan (total dompet dikurangi alokasi target tabungan).
@@ -54,7 +55,10 @@ npm install
 2. Buka **SQL Editor** di dashboard Supabase Anda.
 3. Salin seluruh isi file [`supabase/migrations/0001_init.sql`](./supabase/migrations/0001_init.sql), lalu jalankan (*Run*).
    - Skrip ini otomatis membuat tabel `profiles`, `wallets`, `categories`, `transactions`, `savings_goals`, `savings_contributions`, index, RLS policy, trigger pengguna baru, serta fungsi RPC atomic (`create_transaction_atomic`, `update_transaction_atomic`, `delete_transaction_atomic`, `contribute_savings_atomic`).
-4. Pada menu **Authentication → URL Configuration**:
+4. Salin seluruh isi file [`supabase/migrations/0002_admin_roles.sql`](./supabase/migrations/0002_admin_roles.sql), lalu jalankan (*Run*).
+   - Skrip ini menambahkan tabel `public.user_roles`, mengisi semua pengguna existing sebagai `member`, membuat trigger role untuk pengguna baru, mengaktifkan RLS, serta membuat RPC admin (`admin_dashboard_stats`, `admin_list_users`, `admin_get_user`).
+   - **Jangan mengubah `0001_init.sql`.** Migration admin berdiri sendiri dan aman dijalankan setelah migration awal.
+5. Pada menu **Authentication → URL Configuration**:
    - Tambahkan `http://localhost:3000/auth/callback` (dan domain produksi Vercel Anda nanti) ke **Redirect URLs**.
 
 ### 3. Konfigurasi Environment Variables
@@ -75,13 +79,68 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 
 > **Penting:** Jangan pernah menyimpan `SUPABASE_SERVICE_ROLE_KEY` di sisi client atau meng-commit `.env.local` ke repository.
 
-### 4. Jalankan Development Server
+### 4. Menyiapkan Admin Pertama
+
+Semua akun baru otomatis mendapat role `member`. Untuk menjadikan satu akun sebagai admin:
+
+1. Daftar akun tersebut lewat halaman `/register`, lalu konfirmasi email bila diminta.
+2. Buka **Supabase → SQL Editor**, lalu jalankan SQL berikut dengan mengganti email:
+
+```sql
+insert into public.user_roles (user_id, role)
+select id, 'admin'
+from auth.users
+where email = 'email-admin@contoh.com'
+on conflict (user_id) do update
+  set role = 'admin';
+```
+
+3. Logout lalu login kembali. Admin akan diarahkan ke `/admin`; member tetap diarahkan ke `/dashboard`.
+4. Untuk menurunkan role kembali menjadi member:
+
+```sql
+update public.user_roles
+set role = 'member'
+where user_id = (
+  select id from auth.users where email = 'email-admin@contoh.com'
+);
+```
+
+> Perubahan role hanya boleh dilakukan lewat SQL Editor atau service role. Trigger database menolak perubahan role dari sesi pengguna, dan aplikasi tidak menyediakan tombol ubah role.
+
+### 5. Jalankan Development Server
 
 ```bash
 npm run dev
 ```
 
 Buka [http://localhost:3000](http://localhost:3000) di browser.
+
+---
+
+## Admin Area (V1.1)
+
+| Route | Akses | Isi |
+|---|---|---|
+| `/admin` | Admin | Total pengguna, jumlah member/admin, pendaftaran hari ini & bulan ini, grafik pertumbuhan 12 bulan, dan pengguna terbaru |
+| `/admin/users` | Admin | Pencarian nama/email, filter role, pagination, dan daftar identitas dasar pengguna |
+| `/admin/users/[id]` | Admin | Detail nama, email, role, tanggal pendaftaran, dan ID pengguna |
+
+Perilaku akses:
+
+- Guest yang membuka rute admin diarahkan ke `/login?redirect=...`.
+- Member yang membuka rute admin diarahkan ke `/dashboard`.
+- Admin yang membuka halaman auth diarahkan ke `/admin`.
+- Admin tetap dapat membuka dashboard keuangan pribadinya lewat tautan **Dashboard Keuangan** di sidebar admin.
+- Halaman admin memakai layout dan navigasi terpisah, dengan loading skeleton, empty state, dan error boundary.
+
+Batas keamanan:
+
+- `public.user_roles` dilindungi RLS; pengguna hanya dapat membaca role miliknya, admin dapat membaca semua role.
+- Tidak ada policy INSERT/UPDATE/DELETE untuk client. Trigger menolak perubahan role dari sesi pengguna.
+- RPC admin memakai `security definer` dengan `search_path = ''`, memeriksa `public.is_admin()`, dan hanya memberikan field identitas dasar.
+- Tabel keuangan (`wallets`, `transactions`, `savings_goals`, `savings_contributions`) tetap owner-only. Tidak ada policy admin pada tabel tersebut.
+- `SUPABASE_SERVICE_ROLE_KEY` tidak dipakai di aplikasi dan tidak boleh dikirim ke client.
 
 ---
 

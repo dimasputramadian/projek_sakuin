@@ -8,6 +8,7 @@ const PROTECTED_PREFIXES = [
   "/tabungan",
   "/laporan",
   "/pengaturan",
+  "/admin",
 ];
 
 const AUTH_ROUTES = ["/login", "/register", "/forgot-password"];
@@ -31,6 +32,8 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith(prefix)
   );
   const isAuthRoute = AUTH_ROUTES.some((route) => pathname.startsWith(route));
+  const isAdminRoute =
+    pathname === "/admin" || pathname.startsWith("/admin/");
 
   const hasSessionCookie = request.cookies
     .getAll()
@@ -99,6 +102,19 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  // Role hanya dibutuhkan untuk rute admin dan halaman auth. Rute keuangan
+  // pribadi tidak perlu query tambahan.
+  let isAdminUser = false;
+  if (user && (isAdminRoute || isAuthRoute)) {
+    const { data: roleRow } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    isAdminUser = roleRow?.role === "admin";
+  }
+
   // Terapkan seluruh cookie sesi Supabase (bila ada) ke response akhir.
   // Urutan penerapan dipertahankan; entri terakhir menang. Hapus-cookie
   // (value "" + expiry) juga diteruskan apa adanya.
@@ -116,9 +132,19 @@ export async function updateSession(request: NextRequest) {
     return applySessionCookies(NextResponse.redirect(redirectUrl));
   }
 
-  if (isAuthRoute && user) {
+  // Member (dan pengguna tanpa role valid) tidak boleh membuka area admin.
+  // Pemeriksaan sebenarnya tetap dilakukan lagi di server layout/page & RPC.
+  if (isAdminRoute && !isAdminUser) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/dashboard";
+    redirectUrl.search = "";
+    return applySessionCookies(NextResponse.redirect(redirectUrl));
+  }
+
+  if (isAuthRoute && user) {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = isAdminUser ? "/admin" : "/dashboard";
+    redirectUrl.search = "";
     return applySessionCookies(NextResponse.redirect(redirectUrl));
   }
 

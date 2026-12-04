@@ -2,6 +2,43 @@ export type WalletType = "cash" | "bank" | "ewallet" | "savings";
 export type TransactionType = "income" | "expense" | "transfer";
 export type CategoryType = "income" | "expense";
 export type SavingsContributionType = "deposit" | "withdraw";
+export type UserRole = "admin" | "member";
+
+export interface UserRoleRecord {
+  user_id: string;
+  role: UserRole;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminUserSummary {
+  user_id: string;
+  email: string;
+  full_name: string;
+  avatar_url: string | null;
+  role: UserRole;
+  registered_at: string;
+}
+
+export interface AdminDashboardStats {
+  total_users: number;
+  admin_count: number;
+  member_count: number;
+  today_users: number;
+  month_users: number;
+  growth: {
+    month: string;
+    new_users: number;
+    total_users: number;
+  }[];
+}
+
+export interface AdminUsersPage {
+  users: AdminUserSummary[];
+  total: number;
+  page: number;
+  page_size: number;
+}
 
 export interface Profile {
   id: string;

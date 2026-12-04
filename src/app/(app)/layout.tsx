@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { normalizeUserRole } from "@/lib/auth/role";
 import { PrivacyProvider } from "@/components/providers/privacy-provider";
 import { AppShell } from "@/components/layout/app-shell";
 
@@ -25,15 +26,22 @@ export default async function AuthenticatedAppLayout({
     .eq("id", user.id)
     .maybeSingle();
 
+  const { data: roleRow } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
   const fullName =
     profile?.full_name ||
     (user.user_metadata?.full_name as string | undefined) ||
     "";
   const hideBalances = profile?.hide_balances ?? false;
+  const isAdmin = normalizeUserRole(roleRow?.role) === "admin";
 
   return (
     <PrivacyProvider initialHidden={hideBalances} userId={user.id}>
-      <AppShell fullName={fullName} email={user.email ?? ""}>
+      <AppShell fullName={fullName} email={user.email ?? ""} isAdmin={isAdmin}>
         {children}
       </AppShell>
     </PrivacyProvider>
