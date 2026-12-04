@@ -14,6 +14,8 @@ import {
 } from "@/lib/format";
 import {
   Category,
+  Budget,
+  BudgetStatus,
   SavingsContribution,
   SavingsGoal,
   Transaction,
@@ -47,7 +49,17 @@ import {
   ArrowLeftRight,
   AlertCircle,
   ChevronRight,
+  PiggyBank,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  BUDGET_STATUS_BAR_COLORS,
+  BUDGET_STATUS_LABELS,
+  getBudgetBarPercent,
+  getBudgetPercent,
+  getBudgetStatus,
+  sumExpensesByCategory,
+} from "@/lib/budgets";
 
 export function DashboardClient() {
   const { hideBalances, toggleHideBalances } = usePrivacy();
@@ -61,6 +73,7 @@ export function DashboardClient() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
   const [contributions, setContributions] = useState<SavingsContribution[]>([]);
+  const [budgets, setBudgets] = useState<Budget[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [txModalOpen, setTxModalOpen] = useState(false);
@@ -72,7 +85,7 @@ export function DashboardClient() {
       const supabase = createClient();
       const { startDate, endDate } = getMonthDateRange(month, year);
 
-      const [walletsRes, categoriesRes, txRes, goalsRes, contribRes] =
+      const [walletsRes, categoriesRes, txRes, goalsRes, contribRes, budgetsRes] =
         await Promise.all([
           supabase.from("wallets").select("*").order("created_at"),
           supabase.from("categories").select("*").order("name"),
@@ -95,6 +108,11 @@ export function DashboardClient() {
             .select("*")
             .gte("contribution_date", startDate)
             .lte("contribution_date", endDate),
+          supabase
+            .from("budgets")
+            .select("*, category:categories(*)")
+            .eq("month_start", startDate)
+            .order("created_at"),
         ]);
 
       if (walletsRes.error) throw walletsRes.error;
@@ -102,12 +120,14 @@ export function DashboardClient() {
       if (txRes.error) throw txRes.error;
       if (goalsRes.error) throw goalsRes.error;
       if (contribRes.error) throw contribRes.error;
+      if (budgetsRes.error) throw budgetsRes.error;
 
       setWallets((walletsRes.data ?? []) as Wallet[]);
       setCategories((categoriesRes.data ?? []) as Category[]);
       setTransactions((txRes.data ?? []) as Transaction[]);
       setGoals((goalsRes.data ?? []) as SavingsGoal[]);
       setContributions((contribRes.data ?? []) as SavingsContribution[]);
+      setBudgets((budgetsRes.data ?? []) as Budget[]);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Gagal memuat data dashboard."
@@ -156,6 +176,71 @@ export function DashboardClient() {
         .filter((t) => t.type === "expense")
         .reduce((sum, t) => sum + Number(t.amount), 0),
     [transactions]
+  );
+
+  // Anggaran bulan terpilih
+  const spendingByCategory = useMemo(
+    () => sumExpensesByCategory(transactions),
+    [transactions]
+  );
+
+  const budgetRows = useMemo(() => {
+    return budgets
+      .map((budget) => {
+        const spent = spendingByCategory.get(budget.category_id) ?? 0;
+        return {
+          ...budget,
+          spent,
+          percent: getBudgetPercent(spent, budget.limit_amount),
+          status: getBudgetStatus(spent, budget.limit_amount),
+        };
+      })
+      .sort((a, b) => b.percent - a.percent);
+  }, [budgets, spendingByCategory]);
+
+  const budgetCategoryIds = useMemo(
+    () => new Set(budgets.map((budget) => budget.category_id)),
+    [budgets]
+  );
+
+  const totalBudget = useMemo(
+    () => budgets.reduce((sum, budget) => sum + Number(budget.limit_amount), 0),
+    [budgets]
+  );
+
+  const totalBudgetSpent = useMemo(
+    () => budgetRows.reduce((sum, budget) => sum + budget.spent, 0),
+    [budgetRows]
+  );
+
+  const totalBudgetRemaining = totalBudget - totalBudgetSpent;
+  const budgetOverallPercent = getBudgetPercent(totalBudgetSpent, totalBudget);
+  const budgetOverallStatus: BudgetStatus = getBudgetStatus(
+    totalBudgetSpent,
+    totalBudget
+  );
+
+  const budgetAlerts = useMemo(
+    () =>
+      budgetRows.filter(
+        (budget) =>
+          budget.status === "warning" ||
+          budget.status === "full" ||
+          budget.status === "over"
+      ),
+    [budgetRows]
+  );
+
+  const unbudgetedExpense = useMemo(
+    () =>
+      transactions.reduce((sum, tx) => {
+        if (tx.type !== "expense") return sum;
+        if (tx.category_id && budgetCategoryIds.has(tx.category_id)) {
+          return sum;
+        }
+        return sum + Number(tx.amount);
+      }, 0),
+    [transactions, budgetCategoryIds]
   );
 
   const monthlySaved = useMemo(() => {
@@ -399,6 +484,164 @@ export function DashboardClient() {
                 Alokasi bersih target tabungan
               </p>
             </div>
+          </section>
+
+          {/* Ringkasan Anggaran */}
+          <section className="rounded-xl border border-[#241A16]/25 bg-white p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <span className="h-9 w-9 rounded-lg bg-[#E1F2F0] border border-[#241A16]/15 text-[#241A16] flex items-center justify-center shrink-0">
+                  <PiggyBank className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 className="font-heading text-lg font-bold text-[#241A16]">
+                    Anggaran {BULAN_INDONESIA[month - 1]} {year}
+                  </h2>
+                  <p className="text-xs text-[#6E5E56] mt-0.5">
+                    Penggunaan dihitung otomatis dari transaksi pengeluaran per
+                    kategori. Pemasukan dan transfer tidak ikut dihitung.
+                  </p>
+                </div>
+              </div>
+
+              <Button asChild variant="outline" size="sm">
+                <Link href="/anggaran">
+                  Kelola Anggaran
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            </div>
+
+            {budgetRows.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-[#E2D5C5] bg-[#FBF6EE] p-5 text-center space-y-2">
+                <p className="text-sm text-[#6E5E56]">
+                  Belum ada anggaran untuk bulan ini.
+                </p>
+                <Button asChild size="sm" variant="mint">
+                  <Link href="/anggaran">Buat Anggaran</Link>
+                </Button>
+                {unbudgetedExpense > 0 && (
+                  <p className="text-xs text-[#6E5E56]">
+                    Pengeluaran tanpa anggaran bulan ini:{" "}
+                    <strong className="text-[#241A16] tabular-nums">
+                      {formatRupiah(unbudgetedExpense, hideBalances)}
+                    </strong>
+                  </p>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#6E5E56]">
+                      Total Anggaran
+                    </p>
+                    <p className="font-heading text-xl sm:text-2xl font-extrabold text-[#241A16] tabular-nums mt-1">
+                      {formatRupiah(totalBudget, hideBalances)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#6E5E56]">
+                      Terpakai
+                    </p>
+                    <p className="font-heading text-xl sm:text-2xl font-extrabold text-[#241A16] tabular-nums mt-1">
+                      {formatRupiah(totalBudgetSpent, hideBalances)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#6E5E56]">
+                      {totalBudgetRemaining < 0 ? "Kelebihan" : "Sisa"}
+                    </p>
+                    <p
+                      className={`font-heading text-xl sm:text-2xl font-extrabold tabular-nums mt-1 ${
+                        totalBudgetRemaining < 0
+                          ? "text-[#C94A38]"
+                          : "text-[#2A7B6F]"
+                      }`}
+                    >
+                      {formatRupiah(Math.abs(totalBudgetRemaining), hideBalances)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs text-[#6E5E56]">
+                    <span>Penggunaan total anggaran</span>
+                    <span className="font-semibold tabular-nums">
+                      {budgetOverallPercent}%
+                    </span>
+                  </div>
+                  <div className="h-2.5 w-full rounded-full bg-[#F3E7D7] overflow-hidden">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${getBudgetBarPercent(
+                          totalBudgetSpent,
+                          totalBudget
+                        )}%`,
+                        backgroundColor:
+                          BUDGET_STATUS_BAR_COLORS[budgetOverallStatus],
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Kategori hampir habis / overbudget */}
+                {budgetAlerts.length > 0 ? (
+                  <div className="rounded-lg border border-[#E2D5C5] divide-y divide-[#E2D5C5] overflow-hidden">
+                    {budgetAlerts.slice(0, 4).map((budget) => {
+                      const variant =
+                        budget.status === "warning" ? "orange" : "danger";
+
+                      return (
+                        <div
+                          key={budget.id}
+                          className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className="h-2.5 w-2.5 rounded-full shrink-0 border border-[#241A16]/15"
+                              style={{
+                                backgroundColor:
+                                  budget.category?.color ?? "#9ACEC8",
+                              }}
+                              aria-hidden="true"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-[#241A16] truncate">
+                                {budget.category?.name ?? "Kategori Pengeluaran"}
+                              </p>
+                              <p className="text-[11px] text-[#6E5E56] tabular-nums">
+                                {formatRupiah(budget.spent, hideBalances)} dari{" "}
+                                {formatRupiah(budget.limit_amount, hideBalances)}
+                              </p>
+                            </div>
+                          </div>
+                          <Badge variant={variant}>
+                            {BUDGET_STATUS_LABELS[budget.status]} ·{" "}
+                            {budget.percent}%
+                          </Badge>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-sm text-[#2A7B6F] bg-[#E3F3F0] border border-[#2A7B6F]/30 rounded-lg px-3.5 py-2.5">
+                    Semua kategori yang dianggarkan masih dalam batas aman.
+                  </p>
+                )}
+
+                {/* Pengeluaran tanpa anggaran */}
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-[#E2D5C5] bg-[#FBF6EE] px-3.5 py-2.5">
+                  <span className="text-xs font-medium text-[#6E5E56]">
+                    Pengeluaran tanpa anggaran
+                  </span>
+                  <span className="font-heading font-bold text-sm tabular-nums text-[#241A16]">
+                    {formatRupiah(unbudgetedExpense, hideBalances)}
+                  </span>
+                </div>
+              </>
+            )}
           </section>
 
           {/* Chart & Kategori Pengeluaran */}

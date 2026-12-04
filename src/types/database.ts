@@ -2,6 +2,7 @@ export type WalletType = "cash" | "bank" | "ewallet" | "savings";
 export type TransactionType = "income" | "expense" | "transfer";
 export type CategoryType = "income" | "expense";
 export type SavingsContributionType = "deposit" | "withdraw";
+export type BudgetStatus = "safe" | "warning" | "full" | "over";
 export type UserRole = "admin" | "member";
 export type FeedbackCategory =
   | "feature_request"
@@ -176,6 +177,17 @@ export interface Transaction {
   category?: Category | null;
   wallet?: Wallet | null;
   destination_wallet?: Wallet | null;
+}
+
+export interface Budget {
+  id: string;
+  user_id: string;
+  category_id: string;
+  month_start: string;
+  limit_amount: number;
+  created_at: string;
+  updated_at: string;
+  category?: Category | null;
 }
 
 export interface SavingsGoal {

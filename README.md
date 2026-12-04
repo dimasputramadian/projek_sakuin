@@ -15,6 +15,17 @@
   - Halaman admin **Masukan** dengan statistik rating, distribusi bintang, pencarian, filter kategori/rating/status, pagination, detail, catatan internal admin, dan status `pending`/`reviewed`/`in_progress`/`resolved`.
   - Halaman admin **Analitik**: total page view, perkiraan pengunjung unik, user aktif, proporsi tamu vs member, grafik harian/bulanan, halaman populer, dan daftar user terakhir aktif.
   - Pelacakan SPA hanya untuk path halaman publik/member yang diizinkan. Tidak menyimpan isi transaksi, saldo, query string, alamat IP, user agent, atau fingerprint perangkat; area admin, autentikasi, dan API tidak dilacak. Penjelasan privasi tersedia di Pengaturan dan footer landing.
+- **Smart Budgeting (V1.3)**:
+  - Halaman **Anggaran** (`/anggaran`) dengan navigasi desktop/mobile.
+  - Buat, edit, dan hapus anggaran bulanan berdasarkan kategori pengeluaran.
+  - Filter bulan dan tahun; default bulan berjalan Asia/Jakarta.
+  - Satu kategori hanya boleh memiliki satu anggaran pada bulan yang sama.
+  - Penggunaan dihitung otomatis dari transaksi pengeluaran; pemasukan dan transfer tidak dihitung; perubahan transaksi langsung tercermin.
+  - Total anggaran, terpakai, sisa, progress bar, dan status **aman** (<80%), **hampir habis** (80–99%), **habis** (100%), **overbudget** (>100%). Pengeluaran melebihi anggaran tetap diizinkan.
+  - Pengeluaran tanpa anggaran dipisahkan dari kategori yang dianggarkan.
+  - Ringkasan anggaran bulan terpilih + kategori hampir habis/overbudget + tombol menuju Anggaran pada dashboard.
+  - Tabel `public.budgets` owner-only dengan RLS; **tidak ada policy admin**; migration baru `0004_smart_budgeting.sql`; tetap menghormati **hide balances**.
+  - Tidak ada recurring transactions pada versi ini.
 - **Dashboard Ringkas & Jujur**:
   - Total saldo seluruh dompet.
   - Saldo yang tersedia untuk dibelanjakan (total dompet dikurangi alokasi target tabungan).
@@ -30,7 +41,7 @@
   - Dapat diinstal ke layar utama Android, iOS, maupun desktop dalam mode `standalone`.
   - Tombol **Instal Sakuin** dan panduan instalasi khusus iOS Safari tersedia di halaman **Pengaturan**.
   - Service worker ringan (`public/sw.js`) dan halaman fallback `/offline` tanpa menyimpan cache data transaksi, saldo, autentikasi, atau API privat.
-  - Mutasi transaksi, dompet, dan tabungan dinonaktifkan otomatis saat offline demi menjaga konsistensi saldo.
+  - Mutasi transaksi, dompet, tabungan, dan anggaran dinonaktifkan otomatis saat offline demi menjaga konsistensi saldo.
   - Navigasi mobile kompatibel dengan *safe area* (`env(safe-area-inset-*)`).
 
 ---
@@ -66,7 +77,10 @@ npm install
 5. Salin seluruh isi file [`supabase/migrations/0003_feedback_analytics.sql`](./supabase/migrations/0003_feedback_analytics.sql), lalu jalankan (*Run*).
    - Skrip ini menambahkan tabel `public.feedback`, `public.analytics_events`, dan `public.analytics_rate_limits`, RLS, trigger proteksi feedback, RPC member `submit_feedback`, RPC admin feedback, RPC tracking `track_page_view`, RPC rate limit atomik, serta RPC agregasi `admin_analytics_overview`.
    - **Jangan mengubah `0001_init.sql` atau `0002_admin_roles.sql`.** Migration V1.2 berdiri sendiri dan aman dijalankan setelah migration sebelumnya.
-6. Pada menu **Authentication → URL Configuration**:
+6. Salin seluruh isi file [`supabase/migrations/0004_smart_budgeting.sql`](./supabase/migrations/0004_smart_budgeting.sql), lalu jalankan (*Run*).
+   - Skrip ini menambahkan tabel `public.budgets` (`id`, `user_id`, `category_id`, `month_start`, `limit_amount`, `created_at`, `updated_at`), foreign key, `unique (user_id, category_id, month_start)`, `check (limit_amount > 0)`, validasi `month_start`, trigger kepemilikan kategori pengeluaran, trigger `updated_at`, RLS owner-only tanpa policy admin, serta menambahkan `/anggaran` ke whitelist analytics `track_page_view`.
+   - **Jangan mengubah `0001_init.sql`, `0002_admin_roles.sql`, maupun `0003_feedback_analytics.sql`.** Migration V1.3 berdiri sendiri dan aman dijalankan setelah migration sebelumnya.
+7. Pada menu **Authentication → URL Configuration**:
    - Tambahkan `http://localhost:3000/auth/callback` (dan domain produksi Vercel Anda nanti) ke **Redirect URLs**.
 
 ### 3. Konfigurasi Environment Variables
@@ -142,6 +156,7 @@ Halaman member:
 | Route | Akses | Isi |
 |---|---|---|
 | `/masukan` | Member | Form rating 1–5, kategori, pesan maksimal 1000 karakter, dan riwayat masukan sendiri beserta statusnya |
+| `/anggaran` | Member | Anggaran bulanan per kategori pengeluaran, CRUD, filter bulan/tahun, monitoring, pengeluaran tanpa anggaran |
 
 Perilaku akses:
 
@@ -156,14 +171,14 @@ Batas keamanan:
 - `public.user_roles` dilindungi RLS; pengguna hanya dapat membaca role miliknya, admin dapat membaca semua role.
 - Tidak ada policy INSERT/UPDATE/DELETE untuk client. Trigger menolak perubahan role dari sesi pengguna.
 - RPC admin memakai `security definer` dengan `search_path = ''`, memeriksa `public.is_admin()`, dan hanya memberikan field identitas dasar.
-- Tabel keuangan (`wallets`, `transactions`, `savings_goals`, `savings_contributions`) tetap owner-only. Tidak ada policy admin pada tabel tersebut.
+- Tabel keuangan (`wallets`, `transactions`, `savings_goals`, `savings_contributions`, `categories`, `budgets`) tetap owner-only. Tidak ada policy admin pada tabel tersebut. Admin tidak dapat melihat anggaran pribadi pengguna lain.
 - Feedback ditulis lewat RPC `submit_feedback` yang memakai `auth.uid()`; client tidak dapat menentukan `user_id`. Member hanya dapat membaca feedback miliknya melalui RLS, dan catatan internal admin tidak termasuk kolom yang dapat dibaca member.
 - `public.analytics_events` tidak dapat diakses langsung oleh `anon` maupun `authenticated`. Penulisan hanya lewat RPC `track_page_view`, pembacaan hanya lewat RPC agregasi admin.
 - `SUPABASE_SERVICE_ROLE_KEY` tidak dipakai di aplikasi dan tidak boleh dikirim ke client.
 
 ### Privasi analitik
 
-- Path yang dilacak dibatasi whitelist halaman publik/member: `/`, `/offline`, `/dashboard`, `/transaksi`, `/dompet`, `/tabungan`, `/laporan`, `/pengaturan`, dan `/masukan`.
+- Path yang dilacak dibatasi whitelist halaman publik/member: `/`, `/offline`, `/dashboard`, `/transaksi`, `/dompet`, `/tabungan`, `/anggaran`, `/laporan`, `/pengaturan`, dan `/masukan`.
 - Halaman autentikasi (`/login`, `/register`, `/forgot-password`, `/reset-password`), area admin, auth callback, dan API tidak dilacak. Query string dan hash tidak pernah dikirim.
 - Pengguna login diidentifikasi dari sesi Supabase yang tervalidasi (`auth.uid()`), bukan dari `user_id` kiriman client. Tamu memakai UUID pseudonim yang dibuat server dan disimpan dalam cookie `httpOnly`; UUID dari `localStorage`/client tidak dipercaya.
 - Database menolak event duplikat dalam 4 detik dan membatasi 120 event per jam per identitas. Penghitung rate limit bersifat atomik dengan row lock, ditambah pagar global 300 event per menit dan 3.000 event per jam untuk mencegah banjir event lewat penggantian UUID tamu atau request bersamaan. Tidak ada alamat IP, user agent, atau fingerprint perangkat yang disimpan.

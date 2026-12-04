@@ -6,6 +6,7 @@ const PROTECTED_PREFIXES = [
   "/transaksi",
   "/dompet",
   "/tabungan",
+  "/anggaran",
   "/laporan",
   "/masukan",
   "/pengaturan",

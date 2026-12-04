@@ -3,12 +3,12 @@
 
 | Dokumen | Detail |
 |---|---|
-| Versi | 1.2 — Feedback & Visitor Analytics |
+| Versi | 1.3 — Smart Budgeting |
 | Pemilik produk | Dimas Putra Madian |
 | Jenis produk | Personal finance tracker (web app) |
 | Target | Mahasiswa dan anak muda Indonesia |
 | Platform | Mobile-first responsive web |
-| Status | MVP + Admin Foundation + Feedback & Analytics; migration `0003_feedback_analytics.sql` perlu dijalankan di Supabase |
+| Status | MVP + Admin Foundation + Feedback & Analytics + Smart Budgeting; migration `0003_feedback_analytics.sql` dan `0004_smart_budgeting.sql` perlu dijalankan di Supabase |
 | Bahasa / mata uang | Indonesia / IDR |
 | Zona waktu | Asia/Jakarta |
 
@@ -25,6 +25,7 @@ Sakuin membantu pengguna mencatat pemasukan, pengeluaran, saldo dompet, dan tabu
 - Pengeluaran kecil sering tidak tercatat.
 - Uang untuk target tertentu tercampur dengan uang belanja.
 - Pencatatan manual sulit dipantau per bulan.
+- Tidak ada batas anggaran per kategori sehingga sulit mengendalikan pengeluaran bulanan.
 
 ## 3. Tujuan produk dan ukuran keberhasilan
 
@@ -57,16 +58,19 @@ Target waktu merupakan sasaran desain yang perlu divalidasi melalui uji pengguna
 | F07 | Laporan dan export CSV | P0 — MVP |
 | F08 | Kelola kategori pengguna | P0 — MVP |
 | F09 | Sembunyikan nominal uang | P0 — MVP |
-| F10 | Budget berdasarkan kategori | P1 — setelah MVP |
+| F10 | Budget berdasarkan kategori | P1 — diimplementasikan V1.3 (lihat F16) |
 | F11 | PWA installable | P1 — Diimplementasikan |
 | F12 | Catatan utang/piutang dan tagihan rutin | P2 — pengembangan berikutnya |
 | F13 | Admin foundation: role, dashboard admin, daftar pengguna | P0 — V1.1 |
 | F14 | Masukan member: rating, kategori, pesan, riwayat | P0 — V1.2 |
 | F15 | Analitik pengunjung dan pengelolaan feedback admin | P0 — V1.2 |
+| F16 | Smart Budgeting: anggaran bulanan per kategori + ringkasan dashboard | P0 — V1.3 |
 
 ### Di luar scope MVP
 
 Tidak ada AI chatbot, sinkronisasi rekening bank, pembayaran, investasi, pinjaman, OCR struk, kalkulasi pajak, multi-currency, kolaborasi rekening, atau notifikasi otomatis. Aplikasi tidak mengirim, menyimpan, atau memindahkan uang sungguhan. Semua saldo adalah catatan pengguna.
+
+V1.3 menambahkan anggaran bulanan per kategori (`budgets`) dengan RLS owner-only; **recurring transactions belum diimplementasikan** dan admin tidak dapat melihat anggaran pengguna lain.
 
 Admin foundation V1.1 hanya mencakup role dan identitas dasar pengguna. Manajemen role dari UI dan alat operasional lanjutan tetap di luar scope. V1.2 menambahkan feedback member dan analitik pengunjung yang privacy-conscious; analitik produk lanjutan (funnel, cohort, A/B testing) tetap di luar scope.
 
@@ -80,6 +84,7 @@ Admin foundation V1.1 hanya mencakup role dan identitas dasar pengguna. Manajeme
 6. Saldo dan ringkasan bulan terkait otomatis berubah.
 7. Pengguna dapat membuat target tabungan dan mengalokasikan sebagian saldo yang tersedia.
 8. Pengguna membuka laporan untuk meninjau kondisi bulanan atau mengunduh CSV.
+9. Pengguna membuka **Anggaran**, menetapkan batas pengeluaran per kategori bulanan, dan memantau status aman/hampir habis/habis/overbudget; perubahan transaksi otomatis memperbarui penggunaan.
 
 ## 7. Functional requirements
 
@@ -175,7 +180,7 @@ Kategori awal pengeluaran: Makan & minum, Transportasi, Belanja, Pendidikan, Hib
 
 ### F09 — Privasi tampilan
 
-Tombol mata untuk menyembunyikan nominal pada dashboard dan ringkasan dompet; simpan preferensi pengguna. Ini pengaturan tampilan, bukan pengganti keamanan akun. Form input tetap menampilkan nominal yang dimasukkan.
+Tombol mata untuk menyembunyikan nominal pada dashboard, ringkasan dompet, dan anggaran; simpan preferensi pengguna. Ini pengaturan tampilan, bukan pengganti keamanan akun. Form input tetap menampilkan nominal yang dimasukkan.
 
 ### F11 — Progressive Web App (PWA)
 
@@ -198,7 +203,7 @@ Tombol mata untuk menyembunyikan nominal pada dashboard dan ringkasan dompet; si
 - Halaman `/admin/users/[id]` menampilkan detail identitas dasar pengguna dan batas akses admin.
 - Akses halaman admin divalidasi di proxy, server layout/page, dan RPC database. Guest diarahkan ke login; member diarahkan ke `/dashboard`; admin diarahkan ke `/admin` setelah login.
 - Area admin tidak menampilkan tautan ke dashboard keuangan pribadi. Header mobile admin menyediakan tombol logout agar admin dapat keluar tanpa membuka halaman member.
-- Admin tidak dapat mengakses dompet, transaksi, tabungan, laporan, atau saldo pengguna lain. Tidak ada policy admin pada tabel keuangan.
+- Admin tidak dapat mengakses dompet, transaksi, tabungan, anggaran, laporan, atau saldo pengguna lain. Tidak ada policy admin pada tabel keuangan.
 - Area admin memakai layout dan navigasi terpisah dengan loading skeleton, empty state, error boundary, dan tampilan responsif.
 - Perubahan role hanya dilakukan lewat SQL Editor/service role; panduan promosi admin pertama tersedia di README.
 
@@ -225,6 +230,26 @@ Tombol mata untuk menyembunyikan nominal pada dashboard dan ringkasan dompet; si
 - `public.analytics_events` tidak dapat dibaca/ditulis langsung oleh client; admin hanya membaca agregat lewat RPC yang memeriksa `public.is_admin()`.
 - Halaman Pengaturan dan footer landing memuat penjelasan privasi pelacakan.
 
+### F16 — Smart Budgeting (V1.3)
+
+- Halaman `/anggaran` untuk member, navigasi desktop sidebar dan header mobile.
+- Pengguna dapat membuat, mengedit, dan menghapus anggaran bulanan berdasarkan kategori pengeluaran.
+- Filter bulan dan tahun; default bulan berjalan Asia/Jakarta.
+- Satu kategori hanya boleh memiliki satu anggaran pada bulan yang sama (unique constraint + cek UI + pesan error yang jelas).
+- Penggunaan dihitung otomatis dari transaksi pengeluaran bertipe `expense`, dikelompokkan kategori dan bulan; pemasukan dan transfer tidak dihitung. Perubahan transaksi (tambah/edit/hapus) langsung mengubah perhitungan karena tidak ada saldo anggaran mutable.
+- Ringkasan total anggaran, terpakai, sisa, persentase, dan progress bar.
+- Status: `aman` (<80%), `hampir habis` (80–99%), `habis` (100%), `overbudget` (>100%).
+- Pengeluaran melebihi anggaran tetap diizinkan dan tidak memblokir transaksi; progress bar ditampilkan penuh, status overbudget, sisa negatif ditampilkan sebagai kelebihan.
+- Zona waktu Asia/Jakarta; `month_start` = tanggal 1.
+- Dashboard menampilkan ringkasan anggaran bulan yang dipilih, kategori hampir habis/overbudget, tombol menuju `/anggaran`, dan pengeluaran tanpa anggaran (kategori tanpa anggaran serta transaksi tanpa kategori).
+- Tetap menghormati *hide balances*; tombol eye di shell tetap berfungsi.
+- Loading skeleton, empty state, validasi form, notifikasi sukses/gagal, konfirmasi hapus, responsif mobile/desktop.
+- Offline: mutasi anggaran dinonaktifkan untuk menjaga konsistensi, selaras dengan PWA.
+
+**Keamanan:** migration `0004_smart_budgeting.sql` membuat tabel `public.budgets` dengan foreign key, unique constraint, `check (limit_amount > 0)`, validasi `month_start`, trigger kepemilikan kategori pengeluaran, trigger `updated_at`, RLS owner-only, dan **tidak ada policy admin**. Admin tidak dapat membaca anggaran pribadi. Mutasi tidak memerlukan RPC karena tidak menyentuh saldo; RLS + validasi database cukup.
+
+**Di luar scope V1.3:** recurring transactions; rollover saldo; notifikasi push; pembatasan pengeluaran berdasarkan anggaran.
+
 ## 8. Business rules dan kalkulasi
 
 Gunakan data transaksi sebagai sumber kebenaran saldo. Jangan menyimpan saldo mutable yang bisa tidak sesuai dengan ledger.
@@ -244,6 +269,14 @@ Gunakan data transaksi sebagai sumber kebenaran saldo. Jangan menyimpan saldo mu
 - Untuk koreksi transaksi historis, cek konsistensi saldo akhir dan urutan transaksi sejak tanggal yang terdampak; dalam MVP tolak koreksi yang menyebabkan saldo historis aktual negatif. Alokasi tabungan menggunakan waktu server untuk menjaga urutan.
 - Seluruh agregasi bulanan memakai tanggal bisnis Asia/Jakarta; simpan timestamp audit sebagai timestamptz.
 
+**Aturan anggaran (V1.3):**
+
+- `month_start` adalah tanggal 1 (Asia/Jakarta); `limit_amount` bilangan bulat positif (Rupiah); nominal anggaran tidak mengubah saldo dompet.
+- `terpakai` per kategori = total `amount` transaksi `expense` milik pengguna pada kategori & bulan; `sisa` = `limit_amount - terpakai`; `sisa` dapat negatif.
+- Hanya transaksi bertipe `expense`; `income` dan `transfer` tidak dihitung. Transfer bukan pengeluaran. Pengeluaran tanpa kategori atau pada kategori tanpa anggaran dipisahkan sebagai "pengeluaran tanpa anggaran" dan tidak dihitung ke anggaran.
+- Semua agregasi bulan memakai tanggal bisnis Asia/Jakarta; timestamp audit tetap `timestamptz`.
+- Duplikasi kategori + bulan ditolak `uq_budgets_user_category_month`; kepemilikan kategori & tipe `expense` divalidasi trigger; RLS memastikan hanya pemilik yang bisa membaca/mengubah.
+
 **Contoh:** saldo awal Rp0, pemasukan Rp2.000.000, pengeluaran Rp550.000, alokasi target Rp600.000. Saldo total Rp1.450.000; dana alokasi Rp600.000; saldo bebas Rp850.000; arus kas bersih Rp1.450.000. Transfer Rp200.000 dari rekening ke e-wallet tidak mengubah total tersebut.
 
 ## 9. Information architecture
@@ -260,6 +293,7 @@ Gunakan data transaksi sebagai sumber kebenaran saldo. Jangan menyimpan saldo mu
 | /transaksi | Daftar dan form transaksi |
 | /dompet | Kelola dompet |
 | /tabungan | Target tabungan |
+| /anggaran | Anggaran bulanan per kategori |
 | /laporan | Laporan |
 | /masukan | Form dan riwayat masukan member |
 | /pengaturan | Profil dan kategori |
@@ -271,7 +305,7 @@ Gunakan data transaksi sebagai sumber kebenaran saldo. Jangan menyimpan saldo mu
 | /admin/analytics | Analitik pengunjung (khusus admin) |
 | /api/analytics/track | Endpoint internal pencatatan page view (tanpa akses baca) |
 
-Desktop: sidebar sederhana untuk Dashboard, Transaksi, Dompet, Tabungan, Laporan, Masukan, Pengaturan, ditambah tautan **Area Admin** hanya untuk admin. Mobile: bottom navigation untuk Beranda, Transaksi, Dompet, Tabungan, dan Lainnya, dengan akses Masukan/Pengaturan di header. Area `/admin` memakai sidebar/navigasi terpisah tanpa tautan ke dashboard keuangan, dengan tombol logout di sidebar desktop dan header mobile. Tombol tambah transaksi mudah dijangkau, tanpa menutupi konten.
+Desktop: sidebar sederhana untuk Dashboard, Transaksi, Dompet, Tabungan, Laporan, Anggaran, Masukan, Pengaturan, ditambah tautan **Area Admin** hanya untuk admin. Mobile: bottom navigation untuk Beranda, Transaksi, Dompet, Tabungan, dan Laporan, dengan akses Anggaran/Masukan/Pengaturan di header. Area `/admin` memakai sidebar/navigasi terpisah tanpa tautan ke dashboard keuangan, dengan tombol logout di sidebar desktop dan header mobile. Tombol tambah transaksi mudah dijangkau, tanpa menutupi konten.
 
 ## 10. Design system — editorial minimalism
 
@@ -321,6 +355,7 @@ Seluruh tabel milik pengguna mempunyai owner via user_id yang mereferensikan aut
 | savings_goals | id, user_id, name, target_amount_idr, deadline (nullable), archived_at, created_at |
 | savings_contributions | id, user_id, goal_id, wallet_id, direction (allocate/release), amount_idr, created_at |
 | feedback | id, user_id, rating (1–5), category, message, status, admin_note (internal), reviewed_by, reviewed_at, created_at, updated_at |
+| budgets | id, user_id, category_id (expense), month_start (tanggal 1), limit_amount bigint > 0, created_at, updated_at; unique(user_id, category_id, month_start); RLS owner-only |
 | analytics_events | id, occurred_at, event_date (Asia/Jakarta), path, user_id (nullable), visitor_id (UUID pseudonim dari cookie server) |
 | analytics_rate_limits | bucket_key, window_start, event_count, updated_at (internal, tanpa akses client) |
 
@@ -328,7 +363,7 @@ Gunakan bigint atau integer fixed precision untuk nominal IDR; validasi represen
 
 RLS aktif untuk seluruh tabel aplikasi; penyimpanan langsung ke tabel finansial yang membutuhkan operasi atomic harus dibatasi agar tidak dapat melewati prosedur bisnis. Jika menggunakan SECURITY DEFINER, tetapkan search_path aman, verifikasi auth.uid(), batasi execute grant, dan validasi seluruh foreign key/kepemilikan. Tidak mengandalkan ID pengguna yang dikirim client. Jangan menaruh service role key di client.
 
-Admin memakai helper `public.is_admin()` yang `security definer` dan tidak rekursif. RPC admin hanya mengembalikan identitas dasar dari `auth.users`/`profiles` dan selalu memeriksa `is_admin()` di server. Tidak ada policy admin pada tabel keuangan, sehingga admin tidak dapat membaca data pribadi pengguna lain meskipun memanggil API langsung.
+Admin memakai helper `public.is_admin()` yang `security definer` dan tidak rekursif. RPC admin hanya mengembalikan identitas dasar dari `auth.users`/`profiles` dan selalu memeriksa `is_admin()` di server. Tidak ada policy admin pada tabel keuangan, sehingga admin tidak dapat membaca data pribadi pengguna lain meskipun memanggil API langsung. `public.budgets` ikut owner-only.
 
 Feedback dan analitik memakai prinsip data minimum:
 
@@ -386,6 +421,14 @@ Feedback dan analitik memakai prinsip data minimum:
 | T28 | Admin membuka `/admin/analytics` | Statistik, grafik, halaman populer, dan user aktif tampil dari data nyata; tabel mentah tidak dapat diakses client |
 | T29 | Tamu mencoba mengganti UUID di localStorage atau mengirim banyak request bersamaan | Identitas tamu tetap berasal dari cookie `httpOnly` server; rate limit atomik dan pagar global menolak kelebihan event |
 | T30 | Navigasi ke `/login`, `/register`, atau area admin | Tidak ada event analytics baru yang tersimpan untuk path tersebut |
+| T31 | Buat anggaran kategori pengeluaran | Tersimpan untuk bulan ini; duplikasi kategori+bulan ditolak UI & database; nominal tidak bulat/positif ditolak |
+| T32 | Edit / hapus anggaran | Data berubah hanya milik pengguna; hapus tidak menghapus transaksi; notifikasi sukses/gagal tampil |
+| T33 | Filter bulan & tahun berganti | Daftar & penggunaan hanya untuk bulan terpilih; default bulan berjalan Asia/Jakarta; pergantian bulan memuat ulang |
+| T34 | Tambah / edit / hapus transaksi pengeluaran | Penggunaan anggaran kategori & bulan langsung dihitung ulang; pemasukan & transfer tidak masuk; tanpa double counting |
+| T35 | Sisa & status anggaran | Sisa = limit − terpakai; aman <80%; hampir habis 80–99%; habis 100%; overbudget >100%; pengeluaran melebihi anggaran tidak diblokir |
+| T36 | Pengeluaran tanpa anggaran | Dibedakan dari pengeluaran kategori yang dianggarkan; transaksi tanpa kategori ditampilkan terpisah |
+| T37 | RLS anggaran | User A tidak bisa baca/ubah/hapus anggaran User B; insert kategori milik orang lain ditolak; tidak bisa insert kategori income; admin tidak punya akses |
+| T38 | Admin vs member pada anggaran | Admin tidak melihat anggaran pengguna lain; `/anggaran` member-only; area admin tidak menampilkan anggaran pribadi; RLS admin tidak dapat override |
 
 Unit test untuk kalkulasi, integration test untuk database/RLS dan transaksi atomic, serta smoke test alur end-to-end. Uji data baru dan data yang sudah ada.
 
@@ -399,6 +442,7 @@ Unit test untuk kalkulasi, integration test untuk database/RLS dan transaksi ato
 | 4 — Hardening | RLS tests, integration tests, validasi, responsive refinement, production build dan deployment readiness |
 | 5 — Admin foundation (V1.1) | Role `admin`/`member`, RLS `user_roles`, RPC admin, dashboard & daftar pengguna, redirect berbasis role, dokumentasi promosi admin |
 | 6 — Feedback & analytics (V1.2) | Migration `0003_feedback_analytics.sql`, halaman Masukan member, pengelolaan feedback admin, analitik pengunjung privacy-conscious, notice privasi, dokumentasi |
+| 7 — Smart Budgeting (V1.3) | Migration `0004_smart_budgeting.sql`, halaman `/anggaran`, CRUD anggaran bulanan per kategori, monitoring otomatis & status, ringkasan dashboard, navigasi, keamanan RLS owner-only, dokumentasi |
 
 Target awal empat hari pengerjaan intensif sebagai estimasi, bukan tenggat pasti. Jangan mulai fitur P1 sebelum P0 lulus pengujian.
 
@@ -407,6 +451,7 @@ Target awal empat hari pengerjaan intensif sebagai estimasi, bukan tenggat pasti
 - Semua fungsi P0 diimplementasikan dan end-to-end working memakai Supabase yang dikonfigurasi.
 - Admin foundation V1.1: migration `0002_admin_roles.sql` tersedia, role default member, akses admin divalidasi server + RLS, dan data keuangan pengguna lain tetap tertutup.
 - Feedback & analytics V1.2: migration `0003_feedback_analytics.sql` tersedia, member hanya dapat mengakses feedback sendiri, admin dapat mengelola feedback, analitik hanya menyimpan data minimum, dan tidak ada akses langsung client ke tabel analytics mentah.
+- Smart Budgeting V1.3: migration `0004_smart_budgeting.sql` tersedia, `public.budgets` owner-only, duplikasi kategori+bulan ditolak, perhitungan hanya dari `expense`, status & total benar, dashboard terintegrasi, dan admin tidak dapat melihat anggaran.
 - Seluruh acceptance criteria kritis lulus; tidak ada kebocoran data atau double counting.
 - Lint, TypeScript check, tests, dan production build lulus.
 - UI mengikuti design direction, tampil baik pada mobile dan desktop.

@@ -13,6 +13,7 @@ import {
   Wallet,
   Target,
   BarChart3,
+  PiggyBank,
   Settings,
   Plus,
   Eye,
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
   { href: "/dompet", label: "Dompet", icon: Wallet },
   { href: "/tabungan", label: "Tabungan", icon: Target },
   { href: "/laporan", label: "Laporan", icon: BarChart3 },
+  { href: "/anggaran", label: "Anggaran", icon: PiggyBank },
   { href: "/masukan", label: "Masukan", icon: MessageSquareText },
   { href: "/pengaturan", label: "Pengaturan", icon: Settings },
 ] as const;
@@ -151,6 +153,18 @@ export function AppShell({
               <Eye className="h-4 w-4" />
             )}
           </button>
+          <Link
+            href="/anggaran"
+            aria-label="Anggaran"
+            className={cn(
+              "p-2 rounded-lg border border-[#241A16]/15 transition-colors",
+              pathname.startsWith("/anggaran")
+                ? "bg-[#241A16] text-[#FAF2E8]"
+                : "bg-white text-[#241A16]"
+            )}
+          >
+            <PiggyBank className="h-4 w-4" />
+          </Link>
           <Link
             href="/masukan"
             aria-label="Masukan"
