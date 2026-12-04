@@ -1,4 +1,4 @@
-const CACHE_NAME = "sakuin-shell-v1";
+const CACHE_NAME = "sakuin-shell-v2";
 const CACHE_PREFIX = "sakuin-";
 const OFFLINE_URL = "/offline";
 
@@ -78,9 +78,8 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Only cache static immutable assets & PWA icons
-  const isStaticAsset =
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/icons/");
+const isStaticAsset =
+  url.pathname.startsWith("/icons/");
 
   if (!isStaticAsset) {
     return;
