@@ -1,6 +1,7 @@
-const CACHE_NAME = "sakuin-shell-v2";
+const CACHE_NAME = "sakuin-shell-v3";
 const CACHE_PREFIX = "sakuin-";
-const OFFLINE_URL = "/offline";
+// Fallback offline: HTML standalone tanpa dependency Next.js (inline CSS + SVG).
+const OFFLINE_URL = "/offline.html";
 
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
@@ -49,6 +50,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Never cache Next.js build assets/chunks: hindari ChunkLoadError akibat chunk lama.
+  if (url.pathname.startsWith("/_next/static/")) {
+    return;
+  }
+
   // Never cache auth callbacks, API routes, or RSC data payloads
   if (
     url.pathname.startsWith("/auth") ||
@@ -59,12 +65,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigation requests: network-first, fallback to /offline (never cache private HTML)
+  // Navigation requests: network-first, fallback to /offline.html (never cache private HTML)
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request).catch(async () => {
-        const cache = await caches.open(CACHE_NAME);
-        const cachedOffline = await cache.match(OFFLINE_URL);
+        const cachedOffline =
+          (await caches.match(OFFLINE_URL)) ||
+          (await caches.open(CACHE_NAME).then((cache) => cache.match(OFFLINE_URL)));
         return (
           cachedOffline ||
           new Response("Kamu sedang offline.", {
@@ -78,8 +85,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Only cache static immutable assets & PWA icons
-const isStaticAsset =
-  url.pathname.startsWith("/icons/");
+  const isStaticAsset = url.pathname.startsWith("/icons/");
 
   if (!isStaticAsset) {
     return;
