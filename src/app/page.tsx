@@ -387,22 +387,34 @@ export default function LandingPage() {
 
       {/* Footer Minimalis */}
       <footer className="border-t border-[#241A16]/15 bg-[#FAF2E8] py-8">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Logo href="/" size="sm" />
-            <span className="text-xs text-[#6E5E56]">
-              Personal finance tracker untuk mahasiswa & anak muda.
-            </span>
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-5">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <Logo href="/" size="sm" />
+              <span className="text-xs text-[#6E5E56]">
+                Personal finance tracker untuk mahasiswa & anak muda.
+              </span>
+            </div>
+            <div className="flex items-center gap-5 text-xs font-medium text-[#6E5E56]">
+              <Link href="/login" className="hover:text-[#241A16]">
+                Masuk
+              </Link>
+              <Link href="/register" className="hover:text-[#241A16]">
+                Daftar
+              </Link>
+              <span>© {new Date().getFullYear()} sakuin.</span>
+            </div>
           </div>
-          <div className="flex items-center gap-5 text-xs font-medium text-[#6E5E56]">
-            <Link href="/login" className="hover:text-[#241A16]">
-              Masuk
-            </Link>
-            <Link href="/register" className="hover:text-[#241A16]">
-              Daftar
-            </Link>
-            <span>© {new Date().getFullYear()} sakuin.</span>
-          </div>
+          <p className="text-[11px] leading-relaxed text-[#6E5E56] border-t border-[#241A16]/10 pt-4">
+            <span className="font-semibold text-[#241A16]">
+              Catatan privasi:
+            </span>{" "}
+            Sakuin mencatat kunjungan halaman secara terbatas (path halaman,
+            waktu, dan ID akun atau ID pseudonim acak) untuk memahami penggunaan
+            aplikasi. Isi transaksi, nominal saldo, query string, alamat IP,
+            user agent, dan fingerprint perangkat tidak disimpan. Area admin dan
+            autentikasi tidak dilacak.
+          </p>
         </div>
       </footer>
     </div>

@@ -134,6 +134,24 @@ export function formatTanggalLengkap(dateStr: string): string {
 }
 
 /**
+ * Format timestamp ISO ke tanggal + jam Indonesia.
+ */
+export function formatTanggalWaktu(value: string): string {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: TIMEZONE,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+/**
  * Mengembalikan rentang tanggal awal & akhir bulan (YYYY-MM-DD).
  */
 export function getMonthDateRange(month: number, year: number): {

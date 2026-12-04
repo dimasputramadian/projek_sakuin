@@ -10,6 +10,11 @@
 
 - **Landing Page & Autentikasi Lengkap**: Daftar, masuk, keluar, lupa kata sandi, reset kata sandi, dan proteksi rute berbasis Supabase Auth.
 - **Admin Foundation (V1.1)**: Role `admin`/`member`, dashboard admin berisi statistik pengguna dan grafik pertumbuhan, daftar pengguna dengan pencarian/filter/pagination, serta detail identitas dasar pengguna. Admin tidak dapat membuka data keuangan pribadi pengguna lain dan tetap memiliki akses ke dashboard keuangannya sendiri.
+- **Masukan Member & Analitik Admin (V1.2)**:
+  - Halaman **Masukan** untuk member: rating 1–5 bintang, kategori Saran Fitur/Laporan Bug/UI-UX/Lainnya, pesan maksimal 1000 karakter, serta riwayat masukan beserta status penanganannya.
+  - Halaman admin **Masukan** dengan statistik rating, distribusi bintang, pencarian, filter kategori/rating/status, pagination, detail, catatan internal admin, dan status `pending`/`reviewed`/`in_progress`/`resolved`.
+  - Halaman admin **Analitik**: total page view, perkiraan pengunjung unik, user aktif, proporsi tamu vs member, grafik harian/bulanan, halaman populer, dan daftar user terakhir aktif.
+  - Pelacakan SPA hanya untuk path halaman publik/member yang diizinkan. Tidak menyimpan isi transaksi, saldo, query string, alamat IP, user agent, atau fingerprint perangkat; area admin, autentikasi, dan API tidak dilacak. Penjelasan privasi tersedia di Pengaturan dan footer landing.
 - **Dashboard Ringkas & Jujur**:
   - Total saldo seluruh dompet.
   - Saldo yang tersedia untuk dibelanjakan (total dompet dikurangi alokasi target tabungan).
@@ -58,7 +63,10 @@ npm install
 4. Salin seluruh isi file [`supabase/migrations/0002_admin_roles.sql`](./supabase/migrations/0002_admin_roles.sql), lalu jalankan (*Run*).
    - Skrip ini menambahkan tabel `public.user_roles`, mengisi semua pengguna existing sebagai `member`, membuat trigger role untuk pengguna baru, mengaktifkan RLS, serta membuat RPC admin (`admin_dashboard_stats`, `admin_list_users`, `admin_get_user`).
    - **Jangan mengubah `0001_init.sql`.** Migration admin berdiri sendiri dan aman dijalankan setelah migration awal.
-5. Pada menu **Authentication → URL Configuration**:
+5. Salin seluruh isi file [`supabase/migrations/0003_feedback_analytics.sql`](./supabase/migrations/0003_feedback_analytics.sql), lalu jalankan (*Run*).
+   - Skrip ini menambahkan tabel `public.feedback` dan `public.analytics_events`, RLS, trigger proteksi feedback, RPC member `submit_feedback`, RPC admin feedback, RPC tracking `track_page_view`, serta RPC agregasi `admin_analytics_overview`.
+   - **Jangan mengubah `0001_init.sql` atau `0002_admin_roles.sql`.** Migration V1.2 berdiri sendiri dan aman dijalankan setelah migration sebelumnya.
+6. Pada menu **Authentication → URL Configuration**:
    - Tambahkan `http://localhost:3000/auth/callback` (dan domain produksi Vercel Anda nanti) ke **Redirect URLs**.
 
 ### 3. Konfigurasi Environment Variables
@@ -118,17 +126,26 @@ Buka [http://localhost:3000](http://localhost:3000) di browser.
 
 ---
 
-## Admin Area (V1.1)
+## Admin Area (V1.1 & V1.2)
 
 | Route | Akses | Isi |
 |---|---|---|
 | `/admin` | Admin | Total pengguna, jumlah member/admin, pendaftaran hari ini & bulan ini, grafik pertumbuhan 12 bulan, dan pengguna terbaru |
 | `/admin/users` | Admin | Pencarian nama/email, filter role, pagination, dan daftar identitas dasar pengguna |
 | `/admin/users/[id]` | Admin | Detail nama, email, role, tanggal pendaftaran, dan ID pengguna |
+| `/admin/feedback` | Admin | Statistik rating, distribusi bintang, pencarian, filter kategori/rating/status, pagination, dan daftar masukan member |
+| `/admin/feedback/[id]` | Admin | Detail masukan, identitas pengirim, perubahan status, dan catatan internal admin |
+| `/admin/analytics` | Admin | Total page view, perkiraan pengunjung unik, user aktif, proporsi tamu/member, grafik harian/bulanan, halaman populer, dan user terakhir aktif |
+
+Halaman member:
+
+| Route | Akses | Isi |
+|---|---|---|
+| `/masukan` | Member | Form rating 1–5, kategori, pesan maksimal 1000 karakter, dan riwayat masukan sendiri beserta statusnya |
 
 Perilaku akses:
 
-- Guest yang membuka rute admin diarahkan ke `/login?redirect=...`.
+- Guest yang membuka rute admin atau `/masukan` diarahkan ke `/login?redirect=...`.
 - Member yang membuka rute admin diarahkan ke `/dashboard`.
 - Admin yang membuka halaman auth diarahkan ke `/admin`.
 - Admin tetap dapat membuka dashboard keuangan pribadinya lewat tautan **Dashboard Keuangan** di sidebar admin.
@@ -140,7 +157,16 @@ Batas keamanan:
 - Tidak ada policy INSERT/UPDATE/DELETE untuk client. Trigger menolak perubahan role dari sesi pengguna.
 - RPC admin memakai `security definer` dengan `search_path = ''`, memeriksa `public.is_admin()`, dan hanya memberikan field identitas dasar.
 - Tabel keuangan (`wallets`, `transactions`, `savings_goals`, `savings_contributions`) tetap owner-only. Tidak ada policy admin pada tabel tersebut.
+- Feedback ditulis lewat RPC `submit_feedback` yang memakai `auth.uid()`; client tidak dapat menentukan `user_id`. Member hanya dapat membaca feedback miliknya melalui RLS, dan catatan internal admin tidak termasuk kolom yang dapat dibaca member.
+- `public.analytics_events` tidak dapat diakses langsung oleh `anon` maupun `authenticated`. Penulisan hanya lewat RPC `track_page_view`, pembacaan hanya lewat RPC agregasi admin.
 - `SUPABASE_SERVICE_ROLE_KEY` tidak dipakai di aplikasi dan tidak boleh dikirim ke client.
+
+### Privasi analitik
+
+- Path yang dilacak dibatasi whitelist halaman publik/member: `/`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/offline`, `/dashboard`, `/transaksi`, `/dompet`, `/tabungan`, `/laporan`, `/pengaturan`, dan `/masukan`.
+- Area admin, autentikasi callback, dan API tidak dilacak. Query string dan hash tidak pernah dikirim.
+- Pengguna login diidentifikasi dari sesi Supabase yang tervalidasi (`auth.uid()`), bukan dari `user_id` kiriman client. Tamu memakai UUID pseudonim acak di `localStorage`.
+- Database menolak event duplikat dalam 4 detik dan membatasi 120 event per jam per identitas. Tidak ada alamat IP, user agent, atau fingerprint perangkat yang disimpan.
 
 ---
 

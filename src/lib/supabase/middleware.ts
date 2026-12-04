@@ -7,6 +7,7 @@ const PROTECTED_PREFIXES = [
   "/dompet",
   "/tabungan",
   "/laporan",
+  "/masukan",
   "/pengaturan",
   "/admin",
 ];

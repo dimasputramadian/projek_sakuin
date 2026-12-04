@@ -3,12 +3,12 @@
 
 | Dokumen | Detail |
 |---|---|
-| Versi | 1.1 — Admin Foundation |
+| Versi | 1.2 — Feedback & Visitor Analytics |
 | Pemilik produk | Dimas Putra Madian |
 | Jenis produk | Personal finance tracker (web app) |
 | Target | Mahasiswa dan anak muda Indonesia |
 | Platform | Mobile-first responsive web |
-| Status | MVP + Admin Foundation; migration `0002_admin_roles.sql` perlu dijalankan di Supabase |
+| Status | MVP + Admin Foundation + Feedback & Analytics; migration `0003_feedback_analytics.sql` perlu dijalankan di Supabase |
 | Bahasa / mata uang | Indonesia / IDR |
 | Zona waktu | Asia/Jakarta |
 
@@ -61,12 +61,14 @@ Target waktu merupakan sasaran desain yang perlu divalidasi melalui uji pengguna
 | F11 | PWA installable | P1 — Diimplementasikan |
 | F12 | Catatan utang/piutang dan tagihan rutin | P2 — pengembangan berikutnya |
 | F13 | Admin foundation: role, dashboard admin, daftar pengguna | P0 — V1.1 |
+| F14 | Masukan member: rating, kategori, pesan, riwayat | P0 — V1.2 |
+| F15 | Analitik pengunjung dan pengelolaan feedback admin | P0 — V1.2 |
 
 ### Di luar scope MVP
 
 Tidak ada AI chatbot, sinkronisasi rekening bank, pembayaran, investasi, pinjaman, OCR struk, kalkulasi pajak, multi-currency, kolaborasi rekening, atau notifikasi otomatis. Aplikasi tidak mengirim, menyimpan, atau memindahkan uang sungguhan. Semua saldo adalah catatan pengguna.
 
-Admin foundation V1.1 hanya mencakup role dan identitas dasar pengguna. Manajemen role dari UI, analitik feedback/visitor, dan alat operasional lanjutan berada di luar scope V1.1 (V1.2).
+Admin foundation V1.1 hanya mencakup role dan identitas dasar pengguna. Manajemen role dari UI dan alat operasional lanjutan tetap di luar scope. V1.2 menambahkan feedback member dan analitik pengunjung yang privacy-conscious; analitik produk lanjutan (funnel, cohort, A/B testing) tetap di luar scope.
 
 ## 6. User journey
 
@@ -200,6 +202,29 @@ Tombol mata untuk menyembunyikan nominal pada dashboard dan ringkasan dompet; si
 - Area admin memakai layout dan navigasi terpisah dengan loading skeleton, empty state, error boundary, dan tampilan responsif.
 - Perubahan role hanya dilakukan lewat SQL Editor/service role; panduan promosi admin pertama tersedia di README.
 
+### F14 — Masukan member (V1.2)
+
+- Halaman `/masukan` tersedia untuk member melalui navigasi desktop dan ikon header mobile.
+- Form berisi rating wajib 1–5 bintang, kategori wajib (`Saran Fitur`, `Laporan Bug`, `UI/UX`, `Lainnya`), dan pesan wajib maksimal 1000 karakter.
+- Submit menampilkan loading, mencegah submit ganda, serta memberi notifikasi sukses atau error yang dapat dipahami.
+- Riwayat masukan milik sendiri menampilkan rating, kategori, pesan, status, dan waktu pengiriman.
+- Feedback ditulis lewat RPC `submit_feedback` yang memakai `auth.uid()`; client tidak dapat mengirim atau memalsukan `user_id`.
+- Member hanya dapat membaca feedback miliknya. Catatan internal admin tidak diberikan kepada member.
+- Pesan tidak boleh memuat password, nominal saldo, atau data sensitif; UI mengingatkan hal ini.
+- Rate limit database mencegah spam: minimal 15 detik antar-kiriman dan maksimal 20 masukan per 24 jam.
+
+### F15 — Analitik dan pengelolaan feedback admin (V1.2)
+
+- `/admin/feedback` menampilkan total masukan, rating rata-rata, jumlah per status, distribusi rating, pencarian pesan/nama/email, filter kategori/rating/status, dan pagination.
+- `/admin/feedback/[id]` menampilkan detail masukan dan identitas dasar pengirim. Admin dapat mengubah status (`pending`, `reviewed`, `in_progress`, `resolved`) dan menulis catatan internal maksimal 2000 karakter.
+- `/admin/analytics` menampilkan total page view, page view periode, perkiraan pengunjung unik, user aktif, page view tamu vs member, grafik harian dan bulanan, halaman populer, serta user terakhir aktif.
+- Periode analitik dapat dipilih 7, 30, atau 90 hari; tren bulanan mencakup 12 bulan terakhir.
+- Pelacakan SPA hanya mengirim path halaman yang masuk whitelist. Area admin, autentikasi, dan API tidak dilacak; query string dan hash tidak dikirim.
+- Pengguna login memakai identitas sesi tervalidasi (`auth.uid()`); tamu memakai UUID pseudonim acak di browser. Tidak ada alamat IP, user agent, fingerprint perangkat, isi transaksi, atau saldo yang disimpan.
+- Database melakukan deduplikasi event dalam 4 detik dan rate limit 120 event per jam per identitas.
+- `public.analytics_events` tidak dapat dibaca/ditulis langsung oleh client; admin hanya membaca agregat lewat RPC yang memeriksa `public.is_admin()`.
+- Halaman Pengaturan dan footer landing memuat penjelasan privasi pelacakan.
+
 ## 8. Business rules dan kalkulasi
 
 Gunakan data transaksi sebagai sumber kebenaran saldo. Jangan menyimpan saldo mutable yang bisa tidak sesuai dengan ledger.
@@ -236,12 +261,17 @@ Gunakan data transaksi sebagai sumber kebenaran saldo. Jangan menyimpan saldo mu
 | /dompet | Kelola dompet |
 | /tabungan | Target tabungan |
 | /laporan | Laporan |
+| /masukan | Form dan riwayat masukan member |
 | /pengaturan | Profil dan kategori |
 | /admin | Dashboard admin (khusus admin) |
 | /admin/users | Daftar pengguna (khusus admin) |
 | /admin/users/[id] | Detail pengguna (khusus admin) |
+| /admin/feedback | Daftar dan statistik feedback (khusus admin) |
+| /admin/feedback/[id] | Detail dan tindak lanjut feedback (khusus admin) |
+| /admin/analytics | Analitik pengunjung (khusus admin) |
+| /api/analytics/track | Endpoint internal pencatatan page view (tanpa akses baca) |
 
-Desktop: sidebar sederhana untuk Dashboard, Transaksi, Dompet, Tabungan, Laporan, Pengaturan, ditambah tautan **Area Admin** hanya untuk admin. Mobile: bottom navigation untuk Beranda, Transaksi, Dompet, Tabungan, dan Lainnya (akses Laporan/Pengaturan), dengan akses admin di header. Area `/admin` memakai sidebar/navigasi terpisah dan tautan kembali ke dashboard keuangan. Tombol tambah transaksi mudah dijangkau, tanpa menutupi konten.
+Desktop: sidebar sederhana untuk Dashboard, Transaksi, Dompet, Tabungan, Laporan, Masukan, Pengaturan, ditambah tautan **Area Admin** hanya untuk admin. Mobile: bottom navigation untuk Beranda, Transaksi, Dompet, Tabungan, dan Lainnya, dengan akses Masukan/Pengaturan di header. Area `/admin` memakai sidebar/navigasi terpisah dan tautan kembali ke dashboard keuangan. Tombol tambah transaksi mudah dijangkau, tanpa menutupi konten.
 
 ## 10. Design system — editorial minimalism
 
@@ -290,12 +320,23 @@ Seluruh tabel milik pengguna mempunyai owner via user_id yang mereferensikan aut
 | transactions | id, user_id, type, amount_idr, source_wallet_id (nullable), destination_wallet_id (nullable), category_id (nullable), transaction_date, note, created_at, updated_at |
 | savings_goals | id, user_id, name, target_amount_idr, deadline (nullable), archived_at, created_at |
 | savings_contributions | id, user_id, goal_id, wallet_id, direction (allocate/release), amount_idr, created_at |
+| feedback | id, user_id, rating (1–5), category, message, status, admin_note (internal), reviewed_by, reviewed_at, created_at, updated_at |
+| analytics_events | id, occurred_at, event_date (Asia/Jakarta), path, user_id (nullable), visitor_id (UUID pseudonim) |
 
 Gunakan bigint atau integer fixed precision untuk nominal IDR; validasi representasi aman pada batas aplikasi. Buat unique constraint dan FK komposit (user_id, id) atau mekanisme setara untuk mencegah relasi lintas pemilik. Tentukan source/destination/category yang valid untuk tiap tipe transaksi dengan constraint. Indeks untuk pencarian transaksi dan alokasi per pemilik.
 
 RLS aktif untuk seluruh tabel aplikasi; penyimpanan langsung ke tabel finansial yang membutuhkan operasi atomic harus dibatasi agar tidak dapat melewati prosedur bisnis. Jika menggunakan SECURITY DEFINER, tetapkan search_path aman, verifikasi auth.uid(), batasi execute grant, dan validasi seluruh foreign key/kepemilikan. Tidak mengandalkan ID pengguna yang dikirim client. Jangan menaruh service role key di client.
 
 Admin memakai helper `public.is_admin()` yang `security definer` dan tidak rekursif. RPC admin hanya mengembalikan identitas dasar dari `auth.users`/`profiles` dan selalu memeriksa `is_admin()` di server. Tidak ada policy admin pada tabel keuangan, sehingga admin tidak dapat membaca data pribadi pengguna lain meskipun memanggil API langsung.
+
+Feedback dan analitik memakai prinsip data minimum:
+
+- `submit_feedback` adalah `security definer` yang mengambil `auth.uid()` dan tidak menerima `user_id` dari client. Grant tulis langsung pada `public.feedback` dicabut; trigger menolak perubahan rating/kategori/pesan setelah dikirim.
+- Member hanya memiliki policy SELECT untuk baris feedback miliknya. Kolom `admin_note`, `reviewed_by`, dan `reviewed_at` tidak diberikan dalam grant kolom authenticated; admin membacanya lewat RPC.
+- RPC admin feedback (`admin_feedback_stats`, `admin_list_feedback`, `admin_get_feedback`, `admin_update_feedback`) memeriksa `is_admin()` dan memakai `search_path = ''`.
+- `public.analytics_events` tidak memiliki grant SELECT/INSERT/UPDATE/DELETE untuk `anon` maupun `authenticated`. Penulisan hanya lewat `track_page_view`; pembacaan hanya lewat `admin_analytics_overview`.
+- `track_page_view` memvalidasi whitelist path, menolak query/hash, mengambil `auth.uid()` untuk pengguna login, dan memakai UUID pseudonim hanya untuk tamu. Tidak ada IP mentah, user agent, atau fingerprint perangkat.
+- Endpoint `/api/analytics/track` hanya menerima path + visitor ID, tidak mengembalikan data, dan mengabaikan kegagalan agar tidak mengganggu aplikasi.
 
 ## 12. Nonfunctional requirements
 
@@ -334,6 +375,13 @@ Admin memakai helper `public.is_admin()` yang `security definer` dan tidak rekur
 | T19 | Pengguna mencoba mengubah role sendiri atau pengguna lain | Ditolak database; tidak ada jalur tulis role dari client |
 | T20 | Admin mencoba membaca dompet/transaksi/tabungan pengguna lain | Ditolak RLS; area admin hanya menampilkan identitas dasar |
 | T21 | Admin login, lalu membuka dashboard keuangan | Admin diarahkan ke `/admin` saat login tanpa tujuan spesifik dan tetap dapat membuka `/dashboard` miliknya |
+| T22 | Member mengirim feedback valid | Feedback tersimpan atas `auth.uid()`, muncul di riwayat sendiri, status awal `pending` |
+| T23 | Member mengirim rating/kategori/pesan tidak valid atau terlalu panjang | Ditolak client dan database; tidak ada baris tersimpan |
+| T24 | Member mencoba membaca/mengubah feedback pengguna lain atau `admin_note` | Ditolak RLS/grant; hanya feedback sendiri yang terbaca |
+| T25 | Admin mencari, memfilter, membuka detail, dan mengubah status/catatan feedback | Daftar dan statistik sesuai filter; status/catatan tersimpan; member tidak melihat catatan internal |
+| T26 | Guest/member membuka `/admin/feedback`, `/admin/analytics`, atau RPC admin | Guest diarahkan ke login; member diarahkan ke dashboard; RPC menolak dengan error otorisasi |
+| T27 | Navigasi SPA membuka halaman publik/member | Event path tercatat; duplikat cepat dan path admin/auth/API ditolak; query string tidak tersimpan |
+| T28 | Admin membuka `/admin/analytics` | Statistik, grafik, halaman populer, dan user aktif tampil dari data nyata; tabel mentah tidak dapat diakses client |
 
 Unit test untuk kalkulasi, integration test untuk database/RLS dan transaksi atomic, serta smoke test alur end-to-end. Uji data baru dan data yang sudah ada.
 
@@ -346,6 +394,7 @@ Unit test untuk kalkulasi, integration test untuk database/RLS dan transaksi ato
 | 3 — Insights | Dashboard, ringkasan bulanan, savings goals, laporan, CSV |
 | 4 — Hardening | RLS tests, integration tests, validasi, responsive refinement, production build dan deployment readiness |
 | 5 — Admin foundation (V1.1) | Role `admin`/`member`, RLS `user_roles`, RPC admin, dashboard & daftar pengguna, redirect berbasis role, dokumentasi promosi admin |
+| 6 — Feedback & analytics (V1.2) | Migration `0003_feedback_analytics.sql`, halaman Masukan member, pengelolaan feedback admin, analitik pengunjung privacy-conscious, notice privasi, dokumentasi |
 
 Target awal empat hari pengerjaan intensif sebagai estimasi, bukan tenggat pasti. Jangan mulai fitur P1 sebelum P0 lulus pengujian.
 
@@ -353,6 +402,7 @@ Target awal empat hari pengerjaan intensif sebagai estimasi, bukan tenggat pasti
 
 - Semua fungsi P0 diimplementasikan dan end-to-end working memakai Supabase yang dikonfigurasi.
 - Admin foundation V1.1: migration `0002_admin_roles.sql` tersedia, role default member, akses admin divalidasi server + RLS, dan data keuangan pengguna lain tetap tertutup.
+- Feedback & analytics V1.2: migration `0003_feedback_analytics.sql` tersedia, member hanya dapat mengakses feedback sendiri, admin dapat mengelola feedback, analitik hanya menyimpan data minimum, dan tidak ada akses langsung client ke tabel analytics mentah.
 - Seluruh acceptance criteria kritis lulus; tidak ada kebocoran data atau double counting.
 - Lint, TypeScript check, tests, dan production build lulus.
 - UI mengikuti design direction, tampil baik pada mobile dan desktop.

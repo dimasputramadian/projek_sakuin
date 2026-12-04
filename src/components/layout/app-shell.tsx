@@ -19,6 +19,7 @@ import {
   EyeOff,
   LogOut,
   WifiOff,
+  MessageSquareText,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { href: "/dompet", label: "Dompet", icon: Wallet },
   { href: "/tabungan", label: "Tabungan", icon: Target },
   { href: "/laporan", label: "Laporan", icon: BarChart3 },
+  { href: "/masukan", label: "Masukan", icon: MessageSquareText },
   { href: "/pengaturan", label: "Pengaturan", icon: Settings },
 ] as const;
 
@@ -149,6 +151,18 @@ export function AppShell({
               <Eye className="h-4 w-4" />
             )}
           </button>
+          <Link
+            href="/masukan"
+            aria-label="Masukan"
+            className={cn(
+              "p-2 rounded-lg border border-[#241A16]/15 transition-colors",
+              pathname.startsWith("/masukan")
+                ? "bg-[#241A16] text-[#FAF2E8]"
+                : "bg-white text-[#241A16]"
+            )}
+          >
+            <MessageSquareText className="h-4 w-4" />
+          </Link>
           <Link
             href="/pengaturan"
             aria-label="Pengaturan"

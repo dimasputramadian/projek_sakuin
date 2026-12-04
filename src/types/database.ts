@@ -3,6 +3,16 @@ export type TransactionType = "income" | "expense" | "transfer";
 export type CategoryType = "income" | "expense";
 export type SavingsContributionType = "deposit" | "withdraw";
 export type UserRole = "admin" | "member";
+export type FeedbackCategory =
+  | "feature_request"
+  | "bug_report"
+  | "ui_ux"
+  | "other";
+export type FeedbackStatus =
+  | "pending"
+  | "reviewed"
+  | "in_progress"
+  | "resolved";
 
 export interface UserRoleRecord {
   user_id: string;
@@ -38,6 +48,85 @@ export interface AdminUsersPage {
   total: number;
   page: number;
   page_size: number;
+}
+
+export interface FeedbackRecord {
+  id: string;
+  user_id: string;
+  rating: number;
+  category: FeedbackCategory;
+  message: string;
+  status: FeedbackStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminFeedbackSummary extends FeedbackRecord {
+  user_name: string;
+  user_email: string;
+  admin_note: string | null;
+  reviewed_at: string | null;
+}
+
+export interface AdminFeedbackPage {
+  feedback: AdminFeedbackSummary[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface AdminFeedbackStats {
+  total: number;
+  average_rating: number;
+  pending: number;
+  reviewed: number;
+  in_progress: number;
+  resolved: number;
+  rating_counts: Record<"1" | "2" | "3" | "4" | "5", number>;
+}
+
+export interface AnalyticsDailyPoint {
+  date: string;
+  page_views: number;
+  unique_visitors: number;
+  active_users: number;
+}
+
+export interface AnalyticsMonthlyPoint {
+  month: string;
+  page_views: number;
+  unique_visitors: number;
+}
+
+export interface AnalyticsPopularPage {
+  path: string;
+  page_views: number;
+  unique_visitors: number;
+}
+
+export interface AnalyticsActiveUser {
+  user_id: string;
+  full_name: string;
+  email: string;
+  role: UserRole;
+  last_active_at: string;
+  page_views: number;
+}
+
+export interface AdminAnalyticsData {
+  period_days: number;
+  total_page_views: number;
+  period_page_views: number;
+  unique_visitors: number;
+  active_users: number;
+  guest_page_views: number;
+  authenticated_page_views: number;
+  unique_guests: number;
+  unique_authenticated: number;
+  daily: AnalyticsDailyPoint[];
+  monthly: AnalyticsMonthlyPoint[];
+  popular_pages: AnalyticsPopularPage[];
+  active_registered_users: AnalyticsActiveUser[];
 }
 
 export interface Profile {

@@ -26,6 +26,7 @@ import {
   Trash2,
   Eye,
   EyeOff,
+  ShieldCheck,
 } from "lucide-react";
 
 export function SettingsClient() {
@@ -336,6 +337,33 @@ export function SettingsClient() {
 
       {/* Aplikasi & Instalasi PWA */}
       <InstallSection />
+
+      {/* Privasi & Analitik */}
+      <section className="rounded-xl border border-[#241A16]/25 bg-[#FBF6EE] p-6 space-y-3">
+        <div className="flex items-start gap-3">
+          <span className="h-9 w-9 rounded-lg bg-[#E1F2F0] text-[#2A7B6F] border border-[#241A16]/10 flex items-center justify-center shrink-0">
+            <ShieldCheck className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="font-heading text-xl font-bold text-[#241A16]">
+              Privasi & Analitik
+            </h2>
+            <p className="text-sm text-[#6E5E56] mt-1 leading-relaxed">
+              Sakuin mencatat kunjungan halaman secara terbatas untuk memahami
+              halaman mana yang paling membantu dan mana yang perlu diperbaiki.
+              Yang dicatat hanya path halaman publik/member, waktu kunjungan,
+              dan ID akun (untuk pengguna login) atau ID pseudonim acak di
+              browser (untuk tamu).
+            </p>
+            <p className="text-sm text-[#6E5E56] mt-2 leading-relaxed">
+              Sakuin tidak menyimpan isi transaksi, nominal saldo, query string,
+              alamat IP, user agent, maupun fingerprint perangkat. Halaman admin,
+              autentikasi, dan API tidak dilacak. Data analitik mentah hanya
+              dapat dibaca admin melalui agregasi, bukan langsung dari browser.
+            </p>
+          </div>
+        </div>
+      </section>
 
       {/* Keluar Akun */}
       <section className="flex items-center justify-between pt-4 border-t border-[#241A16]/15">

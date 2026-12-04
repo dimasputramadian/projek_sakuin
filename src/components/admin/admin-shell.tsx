@@ -8,6 +8,8 @@ import {
   LogOut,
   ShieldCheck,
   ArrowLeft,
+  MessageSquareText,
+  BarChart3,
 } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { createClient } from "@/lib/supabase/client";
@@ -16,6 +18,18 @@ import { cn } from "@/lib/utils";
 const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "Ringkasan", icon: LayoutDashboard, exact: true },
   { href: "/admin/users", label: "Pengguna", icon: Users, exact: false },
+  {
+    href: "/admin/feedback",
+    label: "Masukan",
+    icon: MessageSquareText,
+    exact: false,
+  },
+  {
+    href: "/admin/analytics",
+    label: "Analitik",
+    icon: BarChart3,
+    exact: false,
+  },
 ] as const;
 
 export function AdminShell({
@@ -142,7 +156,7 @@ export function AdminShell({
 
         <nav
           aria-label="Navigasi admin mobile"
-          className="px-4 pb-2.5 flex items-center gap-2"
+          className="px-4 pb-2.5 flex items-center gap-2 overflow-x-auto"
         >
           {ADMIN_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -152,7 +166,7 @@ export function AdminShell({
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors",
+                  "inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap",
                   active
                     ? "bg-[#241A16] text-[#FAF2E8] border-[#241A16]"
                     : "bg-white text-[#6E5E56] border-[#E2D5C5]"

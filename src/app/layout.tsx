@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
+import { AnalyticsTracker } from "@/components/analytics/analytics-tracker";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -64,6 +65,7 @@ export default function RootLayout({
       className={`${bricolage.variable} ${dmSans.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#FAF2E8] text-[#241A16] font-sans selection:bg-[#9ACEC8] selection:text-[#241A16]">
+        <AnalyticsTracker />
         <PwaProvider>{children}</PwaProvider>
       </body>
     </html>
