@@ -19,6 +19,7 @@ import {
 } from "@/types/database";
 import { TransactionModal } from "@/components/transaksi/transaction-modal";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -486,28 +487,32 @@ export function TransactionManager() {
                   </span>
 
                   <div className="flex items-center gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Edit transaksi"
-                      onClick={() => {
-                        setEditingTx(tx);
-                        setModalOpen(true);
-                      }}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Hapus transaksi"
-                      className="text-[#C94A38] hover:bg-[#FBE9E7]"
-                      onClick={() => setDeleteTarget(tx)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <Tooltip label="Edit transaksi">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Edit transaksi"
+                        onClick={() => {
+                          setEditingTx(tx);
+                          setModalOpen(true);
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                    </Tooltip>
+                    <Tooltip label="Hapus transaksi">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Hapus transaksi"
+                        className="text-[#C94A38] hover:bg-[#FBE9E7]"
+                        onClick={() => setDeleteTarget(tx)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </Tooltip>
                   </div>
                 </div>
               </div>

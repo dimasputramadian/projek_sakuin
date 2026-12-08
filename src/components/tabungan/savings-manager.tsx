@@ -14,6 +14,7 @@ import {
   Wallet,
 } from "@/types/database";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -413,25 +414,29 @@ export function SavingsManager() {
                     </div>
 
                     <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Edit target"
-                        onClick={() => openEditGoal(goal)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Hapus target"
-                        className="text-[#C94A38] hover:bg-[#FBE9E7]"
-                        onClick={() => setDeleteGoalTarget(goal)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <Tooltip label="Edit target">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Edit target"
+                          onClick={() => openEditGoal(goal)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      </Tooltip>
+                      <Tooltip label="Hapus target">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Hapus target"
+                          className="text-[#C94A38] hover:bg-[#FBE9E7]"
+                          onClick={() => setDeleteGoalTarget(goal)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </Tooltip>
                     </div>
                   </div>
 

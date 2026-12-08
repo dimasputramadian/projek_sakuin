@@ -25,6 +25,7 @@ import {
 } from "@/types/database";
 import { TransactionModal } from "@/components/transaksi/transaction-modal";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import {
   Select,
   SelectContent,
@@ -369,22 +370,25 @@ export function DashboardClient() {
             </SelectContent>
           </Select>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={toggleHideBalances}
-            title={hideBalances ? "Tampilkan nominal" : "Sembunyikan nominal"}
-            aria-label={
-              hideBalances ? "Tampilkan nominal" : "Sembunyikan nominal"
-            }
+          <Tooltip
+            label={hideBalances ? "Tampilkan nominal" : "Sembunyikan nominal"}
           >
-            {hideBalances ? (
-              <EyeOff className="h-4 w-4" />
-            ) : (
-              <Eye className="h-4 w-4" />
-            )}
-          </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={toggleHideBalances}
+              aria-label={
+                hideBalances ? "Tampilkan nominal" : "Sembunyikan nominal"
+              }
+            >
+              {hideBalances ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+            </Button>
+          </Tooltip>
 
           <Button
             type="button"

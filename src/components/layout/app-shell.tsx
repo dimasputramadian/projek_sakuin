@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
 import { usePrivacy } from "@/components/providers/privacy-provider";
 import { usePwa } from "@/components/pwa/pwa-provider";
+import { Tooltip } from "@/components/ui/tooltip";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import {
@@ -66,21 +67,26 @@ export function AppShell({
         <div className="space-y-6">
           <div className="px-2 flex items-center justify-between">
             <Logo href="/dashboard" size="md" />
-            <button
-              type="button"
-              onClick={toggleHideBalances}
-              title={hideBalances ? "Tampilkan nominal" : "Sembunyikan nominal"}
-              aria-label={
+            <Tooltip
+              label={
                 hideBalances ? "Tampilkan nominal" : "Sembunyikan nominal"
               }
-              className="p-2 rounded-lg border border-[#241A16]/15 bg-white hover:bg-[#F3E7D7] transition-colors cursor-pointer"
             >
-              {hideBalances ? (
-                <EyeOff className="h-4 w-4 text-[#241A16]" />
-              ) : (
-                <Eye className="h-4 w-4 text-[#241A16]" />
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={toggleHideBalances}
+                aria-label={
+                  hideBalances ? "Tampilkan nominal" : "Sembunyikan nominal"
+                }
+                className="p-2 rounded-lg border border-[#241A16]/15 bg-white hover:bg-[#F3E7D7] transition-colors cursor-pointer"
+              >
+                {hideBalances ? (
+                  <EyeOff className="h-4 w-4 text-[#241A16]" />
+                ) : (
+                  <Eye className="h-4 w-4 text-[#241A16]" />
+                )}
+              </button>
+            </Tooltip>
           </div>
 
           <Link
@@ -138,57 +144,66 @@ export function AppShell({
       <header className="lg:hidden sticky top-0 z-20 bg-[#FAF2E8]/95 border-b border-[#241A16]/15 pt-[env(safe-area-inset-top)] px-4 min-h-14 flex items-center justify-between">
         <Logo href="/dashboard" size="sm" />
         <div className="flex items-center gap-2">
-         
-          <button
-            type="button"
-            onClick={toggleHideBalances}
-            aria-label={
-              hideBalances ? "Tampilkan nominal" : "Sembunyikan nominal"
-            }
-            className="p-2 rounded-lg border border-[#241A16]/15 bg-white text-[#241A16] cursor-pointer"
+          <Tooltip
+            label={hideBalances ? "Tampilkan nominal" : "Sembunyikan nominal"}
           >
-            {hideBalances ? (
-              <EyeOff className="h-4 w-4" />
-            ) : (
-              <Eye className="h-4 w-4" />
-            )}
-          </button>
-          <Link
-            href="/anggaran"
-            aria-label="Anggaran"
-            className={cn(
-              "p-2 rounded-lg border border-[#241A16]/15 transition-colors",
-              pathname.startsWith("/anggaran")
-                ? "bg-[#241A16] text-[#FAF2E8]"
-                : "bg-white text-[#241A16]"
-            )}
-          >
-            <PiggyBank className="h-4 w-4" />
-          </Link>
-          <Link
-            href="/masukan"
-            aria-label="Masukan"
-            className={cn(
-              "p-2 rounded-lg border border-[#241A16]/15 transition-colors",
-              pathname.startsWith("/masukan")
-                ? "bg-[#241A16] text-[#FAF2E8]"
-                : "bg-white text-[#241A16]"
-            )}
-          >
-            <MessageSquareText className="h-4 w-4" />
-          </Link>
-          <Link
-            href="/pengaturan"
-            aria-label="Pengaturan"
-            className={cn(
-              "p-2 rounded-lg border border-[#241A16]/15 transition-colors",
-              pathname.startsWith("/pengaturan")
-                ? "bg-[#241A16] text-[#FAF2E8]"
-                : "bg-white text-[#241A16]"
-            )}
-          >
-            <Settings className="h-4 w-4" />
-          </Link>
+            <button
+              type="button"
+              onClick={toggleHideBalances}
+              aria-label={
+                hideBalances ? "Tampilkan nominal" : "Sembunyikan nominal"
+              }
+              className="p-2 rounded-lg border border-[#241A16]/15 bg-white text-[#241A16] cursor-pointer"
+            >
+              {hideBalances ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+            </button>
+          </Tooltip>
+          <Tooltip label="Kelola anggaran">
+            <Link
+              href="/anggaran"
+              aria-label="Kelola anggaran"
+              className={cn(
+                "p-2 rounded-lg border border-[#241A16]/15 transition-colors",
+                pathname.startsWith("/anggaran")
+                  ? "bg-[#241A16] text-[#FAF2E8]"
+                  : "bg-white text-[#241A16]"
+              )}
+            >
+              <PiggyBank className="h-4 w-4" />
+            </Link>
+          </Tooltip>
+          <Tooltip label="Kirim masukan">
+            <Link
+              href="/masukan"
+              aria-label="Kirim masukan"
+              className={cn(
+                "p-2 rounded-lg border border-[#241A16]/15 transition-colors",
+                pathname.startsWith("/masukan")
+                  ? "bg-[#241A16] text-[#FAF2E8]"
+                  : "bg-white text-[#241A16]"
+              )}
+            >
+              <MessageSquareText className="h-4 w-4" />
+            </Link>
+          </Tooltip>
+          <Tooltip label="Pengaturan aplikasi">
+            <Link
+              href="/pengaturan"
+              aria-label="Pengaturan aplikasi"
+              className={cn(
+                "p-2 rounded-lg border border-[#241A16]/15 transition-colors",
+                pathname.startsWith("/pengaturan")
+                  ? "bg-[#241A16] text-[#FAF2E8]"
+                  : "bg-white text-[#241A16]"
+              )}
+            >
+              <Settings className="h-4 w-4" />
+            </Link>
+          </Tooltip>
         </div>
       </header>
 

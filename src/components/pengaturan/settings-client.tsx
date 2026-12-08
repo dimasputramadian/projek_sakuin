@@ -7,6 +7,7 @@ import { usePrivacy } from "@/components/providers/privacy-provider";
 import { InstallSection } from "@/components/pwa/install-section";
 import { Category, CategoryType } from "@/types/database";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -324,14 +325,16 @@ export function SettingsClient() {
                 {cat.type === "income" ? "Masuk" : "Keluar"}
               </Badge>
               {!cat.is_default && (
-                <button
-                  type="button"
-                  onClick={() => handleDeleteCategory(cat.id)}
-                  aria-label={`Hapus kategori ${cat.name}`}
-                  className="p-0.5 text-[#C94A38] hover:bg-[#FBE9E7] rounded-full cursor-pointer"
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
+                <Tooltip label={`Hapus kategori ${cat.name}`}>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCategory(cat.id)}
+                    aria-label={`Hapus kategori ${cat.name}`}
+                    className="p-0.5 text-[#C94A38] hover:bg-[#FBE9E7] rounded-full cursor-pointer"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </Tooltip>
               )}
             </div>
           ))}

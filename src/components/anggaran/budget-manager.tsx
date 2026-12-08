@@ -28,6 +28,7 @@ import {
   Transaction,
 } from "@/types/database";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -771,25 +772,33 @@ export function BudgetManager() {
                           </div>
 
                           <div className="flex items-center gap-1">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              aria-label={`Edit anggaran ${categoryName}`}
-                              onClick={() => openEditDialog(budget)}
+                            <Tooltip
+                              label={`Edit anggaran ${categoryName}`}
                             >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              aria-label={`Hapus anggaran ${categoryName}`}
-                              className="text-[#C94A38] hover:bg-[#FBE9E7]"
-                              onClick={() => setDeleteTarget(budget)}
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Edit anggaran ${categoryName}`}
+                                onClick={() => openEditDialog(budget)}
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </Button>
+                            </Tooltip>
+                            <Tooltip
+                              label={`Hapus anggaran ${categoryName}`}
                             >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Hapus anggaran ${categoryName}`}
+                                className="text-[#C94A38] hover:bg-[#FBE9E7]"
+                                onClick={() => setDeleteTarget(budget)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </Tooltip>
                           </div>
                         </div>
                       </article>

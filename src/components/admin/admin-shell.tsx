@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { createClient } from "@/lib/supabase/client";
+import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 const ADMIN_NAV_ITEMS = [
@@ -143,15 +144,16 @@ export function AdminShell({
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleLogout}
-              aria-label="Keluar dari akun admin"
-              title="Keluar"
-              className="p-2 rounded-lg border border-[#241A16]/15 bg-white text-[#C94A38] hover:bg-[#FBE9E7] transition-colors cursor-pointer"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
+            <Tooltip label="Keluar dari akun admin">
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Keluar dari akun admin"
+                className="p-2 rounded-lg border border-[#241A16]/15 bg-white text-[#C94A38] hover:bg-[#FBE9E7] transition-colors cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </Tooltip>
           </div>
         </div>
 

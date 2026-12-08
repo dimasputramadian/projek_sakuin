@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import type { UserRole } from "@/types/database";
 
@@ -86,16 +87,17 @@ export function AdminUserFilters({
         </Button>
 
         {hasFilter && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={handleReset}
-            aria-label="Reset pencarian dan filter"
-            title="Reset filter"
-          >
-            <X className="h-4 w-4" />
-          </Button>
+          <Tooltip label="Reset pencarian dan filter">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={handleReset}
+              aria-label="Reset pencarian dan filter"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </Tooltip>
         )}
       </div>
     </form>
