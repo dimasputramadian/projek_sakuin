@@ -29,6 +29,10 @@ import {
   isFeedbackStatus,
   FEEDBACK_CATEGORY_LABELS,
 } from "../src/lib/feedback.ts";
+import {
+  isInvalidRefreshTokenError,
+  isSupabaseSessionCookieName,
+} from "../src/lib/supabase/auth-cookies.ts";
 import { fetchAllPages } from "../src/lib/supabase/fetch-all-pages.ts";
 
 test("budgets: status anggaran berbasis nilai aktual", () => {
@@ -125,6 +129,60 @@ test("feedback: kategori & status", () => {
   assert.equal(isFeedbackStatus("resolved"), true);
   assert.equal(isFeedbackStatus("nope"), false);
   assert.equal(FEEDBACK_CATEGORY_LABELS.other, "Lainnya");
+});
+
+test("auth cookies: hanya cookie sesi Supabase (termasuk chunk)", () => {
+  assert.equal(isSupabaseSessionCookieName("sb-abcdefgh-auth-token"), true);
+  assert.equal(isSupabaseSessionCookieName("sb-abcdefgh-auth-token.0"), true);
+  assert.equal(
+    isSupabaseSessionCookieName("sb-abcdefgh-auth-token-code-verifier"),
+    false
+  );
+  assert.equal(isSupabaseSessionCookieName("sakuin_visitor_id"), false);
+});
+
+test("auth cookies: deteksi refresh token mati, bukan error sesaat", () => {
+  assert.equal(
+    isInvalidRefreshTokenError({ code: "refresh_token_not_found" }),
+    true
+  );
+  assert.equal(
+    isInvalidRefreshTokenError({
+      code: "invalid_refresh_token",
+      message: "Invalid Refresh Token",
+    }),
+    true
+  );
+  assert.equal(
+    isInvalidRefreshTokenError({
+      message: "Invalid Refresh Token: Refresh Token Not Found",
+    }),
+    true
+  );
+  assert.equal(
+    isInvalidRefreshTokenError({ code: "bad_jwt", message: "invalid JWT" }),
+    true
+  );
+  // Bentuk respons Supabase untuk refresh token rusak/tidak dikenal.
+  assert.equal(
+    isInvalidRefreshTokenError({
+      code: "validation_failed",
+      status: 400,
+      message: "Refresh token is not valid",
+    }),
+    true
+  );
+  // Jaringan/rate limit/5xx tidak boleh menghapus sesi yang sah.
+  assert.equal(isInvalidRefreshTokenError(new TypeError("fetch failed")), false);
+  assert.equal(
+    isInvalidRefreshTokenError({ code: "over_request_rate_limit", status: 429 }),
+    false
+  );
+  assert.equal(
+    isInvalidRefreshTokenError({ status: 500, message: "Internal Server Error" }),
+    false
+  );
+  assert.equal(isInvalidRefreshTokenError(null), false);
 });
 
 test("fetchAllPages: pagination lengkap & berhenti di halaman kosong", async () => {

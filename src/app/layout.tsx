@@ -62,6 +62,7 @@ export default function RootLayout({
   return (
     <html
       lang="id"
+      data-scroll-behavior="smooth"
       className={`${bricolage.variable} ${dmSans.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#FAF2E8] text-[#241A16] font-sans selection:bg-[#9ACEC8] selection:text-[#241A16]">

@@ -51,29 +51,34 @@ export default function LandingPage() {
         {/* Hero Section */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-16 sm:pt-20 sm:pb-24">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#241A16]/25 bg-white px-3.5 py-1 text-xs font-semibold text-[#241A16] mb-6">
+            <div className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-[#241A16]/25 bg-white px-3.5 py-1 text-xs font-semibold text-[#241A16] mb-6">
               <span className="h-2 w-2 rounded-full bg-[#E99B35]" />
               Untuk mahasiswa & anak muda Indonesia
             </div>
 
-            <h1 className="font-heading text-4xl sm:text-6xl font-extrabold tracking-tight text-[#241A16] leading-[1.08]">
+            <h1 className="animate-fade-up stagger-1 font-heading text-4xl sm:text-6xl font-extrabold tracking-tight text-[#241A16] leading-[1.08]">
               Kenali uangmu.{" "}
               <span className="relative inline-block px-2 py-0.5 bg-[#9ACEC8] rounded-md border border-[#241A16]/20">
                 Atur hidupmu.
               </span>
             </h1>
 
-            <p className="mt-6 text-base sm:text-lg text-[#6E5E56] leading-relaxed max-w-2xl">
+            <p className="animate-fade-up stagger-2 mt-6 text-base sm:text-lg text-[#6E5E56] leading-relaxed max-w-2xl">
               Sakuin membantu kamu mencatat arus kas harian, memisahkan saldo
               antar dompet, dan menyisihkan tabungan secara jujur—tanpa rumus
               rumit dan tanpa tampilan yang bikin pusing.
             </p>
 
-            <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <Button asChild size="lg" variant="default" className="px-7">
+            <div className="animate-fade-up stagger-3 mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <Button
+                asChild
+                size="lg"
+                variant="default"
+                className="px-7 group animate-cta-bounce"
+              >
                 <Link href="/register">
                   Mulai Mencatat
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline">
@@ -83,7 +88,7 @@ export default function LandingPage() {
           </div>
 
           {/* Preview Dashboard Editorial */}
-          <div className="mt-14 sm:mt-16 rounded-2xl border border-[#241A16] bg-white p-4 sm:p-8">
+          <div className="animate-fade-up stagger-4 mt-14 sm:mt-16 rounded-2xl border border-[#241A16] bg-white p-4 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-[#E2D5C5]">
               <div className="flex items-center gap-3">
                 <span className="font-heading font-extrabold text-lg text-[#241A16]">
@@ -199,7 +204,7 @@ export default function LandingPage() {
                 </div>
               </div>
 
-              <div className="lg:col-span-7">
+              <div className="animate-fade-left stagger-5 lg:col-span-7">
                 <h2 className="font-heading text-base font-bold text-[#241A16] mb-3">
                   Catatan Terbaru
                 </h2>

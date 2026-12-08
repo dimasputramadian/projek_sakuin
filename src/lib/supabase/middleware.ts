@@ -1,5 +1,9 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  isInvalidRefreshTokenError,
+  isSupabaseSessionCookieName,
+} from "@/lib/supabase/auth-cookies";
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
@@ -15,11 +19,10 @@ const PROTECTED_PREFIXES = [
 
 const AUTH_ROUTES = ["/login", "/register", "/forgot-password"];
 
-// Cookie sesi Supabase Auth bernama `sb-<project-ref>-auth-token` dan bisa
-// terpecah menjadi chunk `.0`, `.1`, dst. Cookie lain seperti
-// `sb-<project-ref>-auth-token-code-verifier` (alur PKCE) BUKAN indikator
-// adanya sesi aktif.
-const SUPABASE_SESSION_COOKIE_PATTERN = /^sb-.+-auth-token(?:\.\d+)?$/;
+// Endpoint analytics memakai client server yang membaca cookie sesi. Verifikasi
+// di sini mencegah refresh token yang sudah mati dipakai berulang oleh RPC,
+// tanpa perlu memanggil Supabase untuk request anonim.
+const ANALYTICS_TRACK_PATH = "/api/analytics/track";
 
 export async function updateSession(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -41,8 +44,7 @@ export async function updateSession(request: NextRequest) {
     .getAll()
     .some(
       (cookie) =>
-        SUPABASE_SESSION_COOKIE_PATTERN.test(cookie.name) &&
-        cookie.value.length > 0
+        isSupabaseSessionCookieName(cookie.name) && cookie.value.length > 0
     );
 
   // Permintaan anonim (tanpa cookie sesi Supabase):
@@ -63,12 +65,15 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Optimasi request Supabase & session refresh yang tidak diperlukan:
-  // halaman publik tidak memakai hasil `getUser()` sama sekali, jadi tidak
-  // memerlukan verifikasi sesi server-side maupun refresh cookie di sini.
+  // halaman publik murni tidak memakai hasil `getUser()` sama sekali, jadi
+  // tidak memerlukan verifikasi sesi server-side maupun refresh cookie di sini.
   // Sesi tetap diverifikasi + di-refresh (single-use refresh token) pada rute
-  // terproteksi & halaman auth, dan sisi klien supabase-js me-refresh token
-  // otomatis. Keamanan tidak dikurangi karena cabang ini tidak menjaga apa pun.
-  if (!isProtected && !isAuthRoute) {
+  // terproteksi, halaman auth, dan endpoint analytics yang membaca cookie sesi.
+  // Keamanan tidak dikurangi karena cabang ini tidak menjaga apa pun.
+  const needsSessionCheck =
+    isProtected || isAuthRoute || pathname === ANALYTICS_TRACK_PATH;
+
+  if (!needsSessionCheck) {
     return NextResponse.next({ request });
   }
 
@@ -99,10 +104,38 @@ export async function updateSession(request: NextRequest) {
 
   // Verifikasi sesi terhadap server Supabase Auth (bukan hanya membaca cookie)
   // dan segarkan access token bila kedaluwarsa; cookie baru ditulis via setAll.
-  // Pola ini sama seperti sebelumnya; tidak ada pengurangan keamanan.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Dibungkus try/catch agar gangguan jaringan tidak membuat proxy 500.
+  let user: { id: string } | null = null;
+  let authError: unknown = null;
+
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    user = data.user;
+    authError = error;
+  } catch (error) {
+    authError = error;
+  }
+
+  // Refresh token yang sudah tidak ada/di-rotasi membuat getUser() gagal.
+  // Jangan biarkan cookie lama terus memicu percobaan refresh: hapus seluruh
+  // cookie sesi Supabase (termasuk chunk) di response sekaligus dari request,
+  // sehingga request berikutnya langsung dianggap anonim tanpa memanggil
+  // Supabase lagi. Error jaringan sesaat tidak masuk kategori ini.
+  if (!user && isInvalidRefreshTokenError(authError)) {
+    const clearOptions: CookieOptions = {
+      path: "/",
+      maxAge: 0,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      httpOnly: true,
+    };
+
+    for (const { name } of request.cookies.getAll()) {
+      if (!isSupabaseSessionCookieName(name)) continue;
+      request.cookies.delete(name);
+      pendingCookies.push({ name, value: "", options: clearOptions });
+    }
+  }
 
   // Role hanya dibutuhkan untuk rute admin dan halaman auth. Rute keuangan
   // pribadi tidak perlu query tambahan.

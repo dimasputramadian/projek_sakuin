@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import {
+  isInvalidRefreshTokenError,
+  isSupabaseSessionCookieName,
+} from "@/lib/supabase/auth-cookies";
 import {
   ANALYTICS_VISITOR_COOKIE,
   ANALYTICS_VISITOR_COOKIE_MAX_AGE,
@@ -15,6 +20,7 @@ export async function POST(request: NextRequest) {
   // menjadi jalur enumerasi. Validasi sebenarnya tetap dilakukan di database.
   let visitorId: string | null = null;
   let shouldSetVisitorCookie = false;
+  let invalidSession = false;
 
   try {
     const body: unknown = await request.json();
@@ -44,12 +50,31 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = await createClient();
-    await supabase.rpc("track_page_view", {
+    const { error } = await supabase.rpc("track_page_view", {
       p_path: path,
       p_visitor_id: visitorId,
     });
-  } catch {
+
+    // Defense in depth: bila proxy terlewat, cookie sesi yang refresh token-nya
+    // sudah mati dibersihkan di sini agar tidak memicu percobaan refresh terus-
+    // menerus pada request berikutnya.
+    invalidSession = isInvalidRefreshTokenError(error);
+  } catch (error) {
     // Abaikan kegagalan tracking; analitik tidak boleh mengganggu aplikasi.
+    invalidSession = isInvalidRefreshTokenError(error);
+  }
+
+  if (invalidSession) {
+    try {
+      const cookieStore = await cookies();
+      for (const { name } of cookieStore.getAll()) {
+        if (isSupabaseSessionCookieName(name)) {
+          cookieStore.delete(name);
+        }
+      }
+    } catch {
+      // Cookie store tidak tersedia: abaikan, respons tetap dikirim.
+    }
   }
 
   // Status 200 dipakai saat cookie identitas perlu dikirim; sebagian server

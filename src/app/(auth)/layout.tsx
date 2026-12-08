@@ -1,4 +1,5 @@
 import { Logo } from "@/components/brand/logo";
+import { PageTransition } from "@/components/layout/page-transition";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
@@ -20,7 +21,9 @@ export default function AuthLayout({
         </Link>
       </header>
 
-      <main className="max-w-md w-full mx-auto my-8">{children}</main>
+      <main className="max-w-md w-full mx-auto my-8">
+        <PageTransition>{children}</PageTransition>
+      </main>
 
       <footer className="max-w-md w-full mx-auto text-center text-xs text-[#6E5E56] py-2">
         © <span suppressHydrationWarning>{new Date().getFullYear()}</span> sakuin. — Catat uangmu tanpa ribet.
